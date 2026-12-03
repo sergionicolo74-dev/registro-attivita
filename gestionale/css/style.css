@@ -570,3 +570,13 @@ strong.neg, .kpi-b strong.neg { color: var(--rosso); }
 .graf-ore h3 { font-size: 14px !important; }
 .graf-ore .gb-sintesi, .graf-ore .gb-legenda { font-size: 12px; }
 .p-dalle { font-size: 12px; color: var(--tenue); margin-top: 4px; white-space: nowrap; } .p-dalle .pin { width: 64px; padding: 3px 6px; font-size: 13px; }
+/* Fatturazione */
+.fatt-el tbody tr { cursor: default; }
+.fatt-el tbody tr:hover td { background: var(--grigio-tinta); }
+.sez-f { margin-bottom: 14px; }
+.tab-f input.m-f, .tab-f input.tot-g { width: 76px; text-align: right; padding: 4px 6px; }
+.tab-f select.t-r { padding: 4px 6px; font-size: 13px; min-width: 130px; }
+.tab-f input.n-r { min-width: 150px; padding: 4px 6px; font-size: 13px; }
+.tab-f tr.rettificata td { background: #FFF8E6; }
+.bozza-f tfoot td { font-weight: 600; }
+.bozza-f tr.tot-f td { border-top: 2px solid var(--inchiostro); font-size: 16px; }

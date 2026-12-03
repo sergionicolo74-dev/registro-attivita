@@ -38,7 +38,9 @@ service cloud.firestore {
       allow read: if fatt() || (attivo() && mio("autoreUid"));
       allow create: if admin() || (attivo() && request.resource.data.autoreUid == request.auth.uid);
       // le ore già fatturate (fatturataIl) sono chiuse: solo l'amministratore o chi fattura può modificarle
-      allow update: if fatt() || (attivo() && mio("autoreUid") && request.resource.data.autoreUid == request.auth.uid && aperta());
+      // la rettifica di chi fattura (rett) non la può cambiare chi ha registrato le ore
+      allow update: if fatt() || (attivo() && mio("autoreUid") && request.resource.data.autoreUid == request.auth.uid && aperta()
+                                  && request.resource.data.get("rett", null) == resource.data.get("rett", null));
       allow delete: if admin() || (attivo() && mio("autoreUid") && aperta());
     }
 

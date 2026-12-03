@@ -6,7 +6,7 @@ import * as D from "./data.js";
 import { e, stato } from "./ui.js";
 import { fmtData, fmtDurata, fmtNum, oggiISO, aggiungiGiorni, periodoDi, spostaPeriodo, colonnePeriodo, statoCopertura, mandatiDi,
   riepilogoPresenze, conVacanze, urgenzaScadenza, urgenzaCompito, aperto, statoRichieste, daAggiornare, TIPI_MANDATO, NOME_MANDATO, PERIODI, INIZIO_SCADENZIARIO,
-  urgenzaPratica, tipoFatturazione, tfDiMandato, senzaOre, aForfait, importoPratica, valoreOra, clienteSpeciale } from "./regole.js";
+  urgenzaPratica, tipoFatturazione, tfDiMandato, senzaOre, aForfait, importoPratica, valoreOra, clienteSpeciale, valoreFatturabile } from "./regole.js";
 import { mandatoDiRegistrazione } from "./mandati.js";
 import { carica as caricaScadenze } from "./scadenziario.js";
 
@@ -93,8 +93,9 @@ export async function vistaDashboard(el) {
     }
     lavoro.forEach(r => { if (r.tf === "mandato" || r.tf === "non") valore[r.mand] = (valore[r.mand] || 0) + valR(r); });
     const aTariffa = lavoro.filter(r => r.tf === "extra" || (r.tf === "mandato" && (r.mand === "nonAttribuito" || !aForfait(mmDi[r.clienteId]?.[r.mand]))));
-    const extraCHF = aTariffa.reduce((s, r) => s + valR(r), 0);
-    const extraFatt = aTariffa.filter(r => r.fatturataIl).reduce((s, r) => s + valR(r), 0);
+    const valF = r => valoreFatturabile(r, mmDi[r.clienteId], tariffeUt);
+    const extraCHF = aTariffa.reduce((s, r) => s + valF(r), 0);
+    const extraFatt = aTariffa.filter(r => r.fatturataIl).reduce((s, r) => s + valF(r), 0);
     const minPrat = {}; lavoro.filter(r => r.praticaId).forEach(r => { minPrat[r.praticaId] = (minPrat[r.praticaId] || 0) + r.minuti; });
     const pratConcluse = pratiche.filter(p => p.fase === "Conclusa" && p.conclusaIl >= da && p.conclusaIl <= a && p.fatturazione?.modo !== "Non fatturare");
     const pratCHF = pratConcluse.reduce((s, p) => s + importoPratica({ ...p, fatturazione: { ...p.fatturazione, tariffa: Number(p.fatturazione?.tariffa) || tariffaDi(p.clienteId) } }, minPrat[p.id] || 0), 0);
@@ -110,7 +111,7 @@ export async function vistaDashboard(el) {
     const lavAnno = regAnno.filter(r => r.tipo !== "nota" && (r.minuti || 0) > 0 && !r.praticaId).map(r => ({ ...r, tf: tipoFatturazione(r),
       mand: mmDi[r.clienteId] && !clienteSpeciale(cliPer[r.clienteId]) ? mandatoDiRegistrazione(r, mmDi[r.clienteId]) : "nonAttribuito" })).map(r => ({ ...r, tf: tfDiMandato(r.tf, r.mand) }));
     const extraAnno = lavAnno.filter(r => r.tf === "extra" || (r.tf === "mandato" && (r.mand === "nonAttribuito" || !aForfait(mmDi[r.clienteId]?.[r.mand]))));
-    const exF = extraAnno.filter(r => r.fatturataIl).reduce((s, r) => s + valR(r), 0), exA = extraAnno.filter(r => !r.fatturataIl).reduce((s, r) => s + valR(r), 0);
+    const exF = extraAnno.filter(r => r.fatturataIl).reduce((s, r) => s + valF(r), 0), exA = extraAnno.filter(r => !r.fatturataIl).reduce((s, r) => s + valF(r), 0);
     const prF = pratiche.filter(p => p.fatturazione?.stato === "Fatturata" && String(p.fatturazione.fatturataIl || "").startsWith(String(annoB)))
       .reduce((s, p) => s + (Number(p.fatturazione.importoFatturato) || 0), 0);
     const budget = { anno: annoB, tipi: bud, exF, exA, prF,

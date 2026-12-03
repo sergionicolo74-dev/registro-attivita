@@ -3,7 +3,7 @@ import * as D from "./data.js";
 import { e, avviso, stato, statoData, campo, leggiForm, dataNonValida } from "./ui.js";
 import { fmtData, fmtOre, fmtNum, normNome, statoScadenza, campiMancanti, SERVIZI, RUOLI_PERSONA,
   TIPI_MANDATO, STATI_MANDATO, RUOLI_FUNZIONE, TIPI_DOMICILIO, mandatiDi, statoMandato, daAggiornare, budgetTotale, urgenzaScadenza, praticaAperta, urgenzaPratica,
-  STATI_CIVILI, TASSAZIONE_PF, ATTIVITA_PF, DOCUMENTI_DF, TIPI_TITOLI, ISCRIZIONE_TITOLI, FREQ_FATTURAZIONE, freqMandato, senzaOre, TARIFFA_BASE, minutiPrevisti, fmtDurata, clienteSpeciale } from "./regole.js";
+  STATI_CIVILI, TASSAZIONE_PF, ATTIVITA_PF, DOCUMENTI_DF, TIPI_TITOLI, ISCRIZIONE_TITOLI, FREQ_FATTURAZIONE, freqMandato, senzaOre, OPZIONI_IVA, TARIFFA_BASE, minutiPrevisti, fmtDurata, clienteSpeciale } from "./regole.js";
 import { prossimeDelCliente } from "./scadenziario.js";
 
 const FORME = ["SA", "Sagl", "Ditta individuale", "SNC", "SAc", "Persona fisica", "Associazione", "Fondazione", "Altro"];
@@ -283,8 +283,9 @@ function schedaDati(p, c, kyc, ricarica) {
       ${campo("indirizzo", "Indirizzo", c.indirizzo)}${campo("npa", "NPA", c.npa)}${campo("localita", "Località", c.localita)}${campo("cantone", "Cantone", c.cantone)}
       ${campo("emailGenerale", "Email generale", c.emailGenerale, "email")}${campo("lingua", "Lingua corrispondenza", c.lingua, "select", ["Italiano", "Tedesco", "Francese", "Inglese"])}
     </div>
-    <div class="sezione"><h3>Archivio</h3><div class="griglia">
+    <div class="sezione"><h3>Archivio e fatturazione</h3><div class="griglia">
       ${campo("cartella", "Cartella dei documenti sul server (es. \\\\SERVER\\Clienti\\C005 Base Camp Europe)", c.cartella, "text", [], true)}
+      ${campo("ivaFattura", "IVA in fattura", c.ivaFattura || "8.1%", "select", OPZIONI_IVA)}
     </div></div>
     </fieldset>
     ${admin ? `<div class="sezione riservato"><h3>KYC e rischio</h3><div class="griglia">
@@ -332,7 +333,7 @@ function schedaDatiPF(p, c, kyc, ricarica) {
       <p class="tenue" style="font-size:13px;margin:0 0 8px">Spunta quelli che riguardano questo cliente: nello Scadenziario, per ogni dichiarazione, si segneranno man mano quelli ricevuti.</p>
       <div class="servizi">${DOCUMENTI_DF.map(([k, n]) => `<label><input type="checkbox" name="df.documenti.${k}"${df.documenti?.[k] ? " checked" : ""}> ${e(n)}</label>`).join("")}</div></div>
     <div class="sezione"><h3>Note per la dichiarazione</h3>${campo("df.note", "Particolarità (es. immobile in Italia, deduzioni ricorrenti, proroga abituale)", df.note, "textarea", [], true)}</div>
-    <div class="sezione"><h3>Archivio</h3><div class="griglia">${campo("cartella", "Cartella dei documenti sul server (es. \\\\SERVER\\Clienti\\C005 Base Camp Europe)", c.cartella, "text", [], true)}</div></div>
+    <div class="sezione"><h3>Archivio e fatturazione</h3><div class="griglia">${campo("cartella", "Cartella dei documenti sul server (es. \\\\SERVER\\Clienti\\C005 Base Camp Europe)", c.cartella, "text", [], true)}${campo("ivaFattura", "IVA in fattura", c.ivaFattura || "8.1%", "select", OPZIONI_IVA)}</div></div>
     </fieldset>
     ${admin ? `<div class="sezione riservato"><h3>KYC e rischio</h3><div class="griglia">
       ${campo("kyc.stato", "Stato KYC", kyc?.stato, "select", ["Completo", "Da completare", "Da aggiornare"])}${campo("kyc.rischio", "Rischio", kyc?.rischio, "select", ["Basso", "Medio", "Elevato"])}

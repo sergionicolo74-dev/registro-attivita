@@ -3,7 +3,7 @@
 import * as D from "./data.js";
 import { e, avviso, stato, selectCercabile } from "./ui.js";
 import { fmtData, fmtNum, fmtDurata, oggiISO, periodoDi, spostaPeriodo, mandatiDi, TIPI_MANDATO, NOME_MANDATO,
-  freqMandato, periodiFatturazione, aForfait, tipoFatturazione, tfDiMandato, senzaOre, importoPratica, minutiPrevisti, valoreOra, esitoMandato, TARIFFA_BASE, clienteSpeciale, NOME_CATEGORIA, fuoriIva, totaliSpese } from "./regole.js";
+  freqMandato, periodiFatturazione, aForfait, tipoFatturazione, tfDiMandato, senzaOre, importoPratica, minutiPrevisti, valoreOra, esitoMandato, TARIFFA_BASE, clienteSpeciale, NOME_CATEGORIA, fuoriIva, totaliSpese, valoreFatturabile } from "./regole.js";
 import { mostraRicevuta } from "./ricevute.js";
 import { caricaSheetJS } from "./importa.js";
 import { mandatoDiRegistrazione } from "./mandati.js";
@@ -58,7 +58,7 @@ export async function vistaReport(el) {
   const extraAperte = aParte.filter(r => !r.fatturataIl);
   const perCliExtra = {};
   extraAperte.forEach(r => { (perCliExtra[r.clienteId] = perCliExtra[r.clienteId] || []).push(r); });
-  const importoExtra = r => valR(r);
+  const importoExtra = r => valoreFatturabile(r, mmDi[r.clienteId], tariffeUt);
   const totExtra = extraAperte.reduce((s, r) => s + importoExtra(r), 0);
 
   // --- spese da riaddebitare: tutte quelle non ancora fatturate fino alla fine del periodo ---

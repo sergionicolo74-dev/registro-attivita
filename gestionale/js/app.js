@@ -4,6 +4,7 @@ import { e, avviso } from "./ui.js";
 import { vistaClienti, vistaScheda } from "./clienti.js";
 import { vistaImporta } from "./importa.js";
 import { vistaPartenza } from "./partenza.js";
+import { vistaFatturazione } from "./fatturazione.js";
 import { vistaRegistro } from "./registro.js";
 import { vistaMandati } from "./mandati.js";
 import { vistaCompiti } from "./compiti.js";
@@ -26,6 +27,7 @@ const MODULI = [
   { id: "scadenziario", nome: "Scadenziario", pronto: true },
   { id: "compiti", nome: "Compiti", pronto: true },
   { id: "pratiche", nome: "Pratiche", pronto: true },
+  { id: "fatturazione", nome: "Fatturazione", pronto: true, fatt: true },
   { id: "report", nome: "Report", pronto: true, fatt: true },
   { id: "presenze", nome: "Presenze", pronto: true },
   { id: "vacanze", nome: "Vacanze", pronto: true },
@@ -94,6 +96,7 @@ async function instrada() {
     else if (mod === "mandati") await vistaMandati(vista);
     else if (mod === "scadenziario") await vistaScadenziario(vista, id ? decodeURIComponent(id) : null);
     else if (mod === "presenze") await vistaPresenze(vista);
+    else if (mod === "fatturazione" && D.puoFatturare()) await vistaFatturazione(vista);
     else if (mod === "report" && D.puoFatturare()) await vistaReport(vista);
     else if (mod === "pratiche") await vistaPratiche(vista, id ? decodeURIComponent(id) : null);
     else if (mod === "compiti") await vistaCompiti(vista, id ? decodeURIComponent(id) : null);

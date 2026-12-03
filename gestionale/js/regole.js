@@ -611,6 +611,17 @@ export const minutiPrevisti = (onorario, tariffaCliente) => Number(onorario) > 0
 export function tariffaOra(r, mm, tariffeUtenti = {}) {
   return Number(mm?.contabilita?.tariffa) || Number(tariffeUtenti[r.autoreUid]) || TARIFFA_BASE;
 }
+/** Minuti da fatturare: quelli inseriti, salvo rettifica di chi fattura (il resto è tempo non fatturato). */
+export const minutiFatturabili = r => r.rett?.tipo === "non" ? 0 : r.rett?.minuti != null ? Math.min(Number(r.rett.minuti), r.minuti || 0) : (r.minuti || 0);
+/** Tempo non fatturato per decisione di chi fattura (stralcio): conta nelle ore lavorate e nel costo del mandato, non in fattura. */
+export const minutiStralciati = r => !r.rett ? 0 : (r.minuti || 0) - minutiFatturabili(r);
+/** Valore in CHF dei soli minuti da fatturare. */
+export const valoreFatturabile = (r, mm, tariffeUtenti) => Math.round(minutiFatturabili(r) / 60 * tariffaOra(r, mm, tariffeUtenti) * 100) / 100;
+/** Aliquota IVA della fattura del cliente (8.1% salvo clienti all'estero). */
+export const IVA_NORMALE = 8.1;
+export const ivaCliente = c => /esente|estero/i.test(c?.ivaFattura || "") ? 0 : IVA_NORMALE;
+export const OPZIONI_IVA = ["8.1%", "Esente (cliente all'estero)"];
+
 /** Valore in CHF di una registrazione alla sua tariffa. */
 export const valoreOra = (r, mm, tariffeUtenti) => Math.round((r.minuti || 0) / 60 * tariffaOra(r, mm, tariffeUtenti) * 100) / 100;
 /** Esito di un mandato a onorario: valore ore (già calcolato con le tariffe di ognuno) rispetto all'onorario. */
@@ -627,7 +638,10 @@ export const tfDiMandato = (tf, mand) => tf === "mandato" && senzaOre(mand) ? "e
 
 /** Come è fatturata una registrazione: pratica | extra | mandato | non */
 export function tipoFatturazione(r) {
+  // rettifica di chi fattura: può spostare una riga in "non fatturabile", "nel mandato" o "extra" (il tempo inserito non cambia)
+  if (r.rett?.tipo === "non") return "non";
   if (r.praticaId) return "pratica";
+  if (r.rett?.tipo) return r.rett.tipo;
   if (r.fatturabile === false) return "non";
   return r.extra ? "extra" : "mandato";
 }

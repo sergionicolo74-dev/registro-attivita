@@ -57,9 +57,11 @@ async function carica() {
     .map(p => ({ ...p, importo: importoPratica({ ...p, fatturazione: { ...p.fatturazione, tariffa: Number(p.fatturazione?.tariffa) || Number(mmDi[p.clienteId]?.contabilita.tariffa) || 150 } }, minPrat[p.id] || 0) }));
   const speseAperte = spese.filter(x => x.riaddebito && !x.fatturataIl && cliPer[x.clienteId]);
   const bozze = fatture.filter(f => f.stato === "Bozza");
+  const emesse = fatture.filter(f => f.stato === "Emessa").sort((a, b) => (b.fatturataIl || "").localeCompare(a.fatturataIl || "") || (b.numero || "").localeCompare(a.numero || ""));
+  const pratPer = Object.fromEntries(pratiche.map(p => [p.id, p]));
   const stralciAnno = lavoro.filter(r => r.strac > 0 && r.data >= `${anno}-01-01`);
   const titoloPrat = Object.fromEntries(pratiche.map(p => [p.id, p.titolo]));
-  return { clienti, cliPer, mmDi, utenti, lavoro, aperte, forfait, pratDaFatt, speseAperte, bozze, stralciAnno, oggi, titoloPrat };
+  return { clienti, cliPer, mmDi, utenti, lavoro, aperte, forfait, pratDaFatt, speseAperte, bozze, emesse, pratPer, stralciAnno, oggi, titoloPrat };
 }
 
 export async function vistaFatturazione(el) {
@@ -116,10 +118,23 @@ function elenco(el, d) {
       <td style="white-space:nowrap">${v.piuVecchia < "9999" ? e(fmtData(v.piuVecchia)) : ""}</td>
       <td>${bozzaDi[v.id] ? stato("info", "Bozza pronta") : ""}</td></tr>`).join("") || '<tr><td colspan="8" class="vuoto">Niente da fatturare.</td></tr>'}
   </tbody><tfoot><tr><td>Totale</td><td class="num">${min(T.minAperti)}</td><td class="num">${min(T.extra)}</td><td class="num">${min(T.pratica)}</td><td class="num">${min(T.mandato)}</td><td class="num">${fmtNum(r2(T.daFatt))}</td><td></td><td></td></tr></tfoot></table></div></div>
+  ${d.emesse.length ? `<section class="pannello" style="margin-top:16px"><div class="testa-d"><h2>Fatture emesse</h2><span class="tenue" style="font-size:13px">le ultime ${Math.min(d.emesse.length, 30)}${D.isAdmin() ? " · solo l'amministratore può annullarle" : ""}</span></div>
+    <div class="scorri"><table class="tabella"><thead><tr><th>Numero</th><th>Data</th><th>Cliente</th><th class="num">Totale CHF</th><th>Emessa da</th><th></th></tr></thead><tbody>
+    ${d.emesse.slice(0, 30).map(f => `<tr><td>${e(f.numero || "")}</td><td>${e(fmtData(f.fatturataIl))}</td><td>${d.cliPer[f.clienteId] ? e(nomeCli(f.clienteId)) : "–"}</td><td class="num">${fmtNum(f.totale || 0)}</td><td>${e(f.fatturataDa || "")}</td>
+      <td style="white-space:nowrap"><button class="btn piccolo" data-ristampa="${e(f.id)}">🖨 Stampa</button>${D.isAdmin() ? ` <button class="btn piccolo" data-annulla="${e(f.id)}">Annulla fattura</button>` : ""}</td></tr>`).join("")}
+    </tbody></table></div></section>` : ""}
   <p class="tenue" style="font-size:13px;margin-top:8px">Ordinati dal cliente con più minuti aperti. "CHF da fatturare" = ore extra (minuti da fatturare × tariffa) + onorari dei periodi già finiti + pratiche concluse + spese. Clic sul cliente per il dettaglio.</p>`;
   let t;
   el.querySelector("#cerca-f").addEventListener("input", ev => { clearTimeout(t); t = setTimeout(() => { cerca = ev.target.value; elenco(el, d); const c = el.querySelector("#cerca-f"); c.focus(); c.setSelectionRange(c.value.length, c.value.length); }, 250); });
   const apri = id => { cliSel = id; dettaglio(el, d); window.scrollTo(0, 0); };
+  el.querySelectorAll("[data-ristampa]").forEach(b => b.addEventListener("click", () => { const f = d.emesse.find(x => x.id === b.dataset.ristampa); stampaBozza(d.cliPer[f.clienteId], f); }));
+  el.querySelectorAll("[data-annulla]").forEach(b => b.addEventListener("click", async () => {
+    const f = d.emesse.find(x => x.id === b.dataset.annulla);
+    if (!confirm(`Annullare la fattura ${f.numero} del ${fmtData(f.fatturataIl)} (CHF ${fmtNum(f.totale || 0)})?\n\nTutto quello che aveva chiuso torna aperto: ore, onorari dei periodi, pratiche e spese. La fattura torna una bozza, che puoi rifare o eliminare.\nRicorda di annullarla anche nel vostro programma di fatturazione.`)) return;
+    b.disabled = true;
+    await annullaFattura(f, d);
+    avviso(`Fattura ${f.numero} annullata: torna come bozza`); vistaFatturazione(el);
+  }));
   el.querySelectorAll("[data-apri]").forEach(a => a.addEventListener("click", ev => { ev.preventDefault(); apri(a.dataset.apri); }));
   el.querySelectorAll("tr[data-cli]").forEach(tr => tr.addEventListener("keydown", ev => { if (ev.key === "Enter") apri(tr.dataset.cli); }));
 }
@@ -273,7 +288,9 @@ function dettaglio(el, d) {
     const num = el.querySelector("#num-f").value.trim(), data = parseData(el.querySelector("#data-f").value);
     if (!num) { el.querySelector("#num-f").focus(); avviso("Scrivi il numero della fattura"); return; }
     if (!data) { avviso("Data non valida: gg.mm.aaaa"); return; }
-    if (!confirm(`Fattura ${num} del ${fmtData(data)} di CHF ${fmtNum(b.totale)}: chiudere le ore, gli onorari, le pratiche e le spese incluse?`)) return;
+    const n = { ore: (b.regIds || []).length + (b.forfait || []).reduce((s, f) => s + f.ids.length, 0), per: (b.forfait || []).length, prat: (b.pratiche || []).length, sp: (b.spese || []).length };
+    const elenco = [n.per && `${n.per} ${n.per === 1 ? "periodo" : "periodi"} di onorario`, n.ore && `${n.ore} registrazioni di ore`, n.prat && `${n.prat} ${n.prat === 1 ? "pratica" : "pratiche"}`, n.sp && `${n.sp} ${n.sp === 1 ? "spesa" : "spese"}`].filter(Boolean).join(", ");
+    if (!confirm(`ATTENZIONE: operazione definitiva\n\nFattura ${num} del ${fmtData(data)} – ${c.ragioneSociale}\nTotale CHF ${fmtNum(b.totale)}\n\nSi chiudono: ${elenco}.\nLe ore chiuse non si possono più modificare e non compaiono più tra quelle da fatturare.\n${D.isAdmin() ? "Potrai annullarla dall'elenco \"Fatture emesse\"." : "Solo l'amministratore potrà annullarla."}\n\nConfermi che la fattura è stata emessa?`)) return;
     for (const f of b.forfait || []) {
       await D.salvaFattura({ id: f.id, clienteId: c.id, mandato: f.k, periodo: f.periodo, importo: f.importo, stato: "Fatturata", fatturataIl: data, fatturataDa: u.nome, numero: num, rifBozza: b.id, registrazioni: f.ids });
       if (f.ids.length) await D.aggiornaRegistrazioni(f.ids, { fatturataIl: data, fatturaRif: f.id });
@@ -284,9 +301,27 @@ function dettaglio(el, d) {
       await D.salvaPratica({ id: p.id, fatturazione: { ...(orig?.fatturazione || {}), stato: "Fatturata", fatturataIl: data, importoFatturato: p.importo, numeroFattura: num } });
     }
     if (b.spese?.length) await D.aggiornaSpese(b.spese, { fatturataIl: data, fatturaRif: b.id });
-    await D.salvaFattura({ id: b.id, stato: "Emessa", numero: num, fatturataIl: data, fatturataDa: u.nome });
+    await D.salvaFattura({ ...b, stato: "Emessa", numero: num, fatturataIl: data, fatturataDa: u.nome });
     avviso(`Fattura ${num} registrata`); cliSel = null; vistaFatturazione(el);
   };
+}
+
+/** Annulla una fattura emessa: riapre ore, onorari, pratiche e spese che aveva chiuso; la fattura torna bozza. */
+async function annullaFattura(f, d) {
+  const regFattura = d.lavoro.filter(r => r.fatturaRif === f.id).map(r => r.id);
+  const ids = [...new Set([...(f.regIds || []), ...regFattura])];
+  if (ids.length) await D.aggiornaRegistrazioni(ids, { fatturataIl: null, fatturaRif: null });
+  for (const x of f.forfait || []) {
+    const idsP = [...new Set([...(x.ids || []), ...d.lavoro.filter(r => r.fatturaRif === x.id && r.fatturataIl === f.fatturataIl).map(r => r.id)])];
+    if (idsP.length) await D.aggiornaRegistrazioni(idsP, { fatturataIl: null, fatturaRif: null });
+    await D.eliminaFattura(x.id);
+  }
+  for (const p of f.pratiche || []) {
+    const orig = d.pratPer[p.id];
+    if (orig) await D.salvaPratica({ id: p.id, fatturazione: { ...(orig.fatturazione || {}), stato: "Da fatturare", fatturataIl: null, importoFatturato: null, numeroFattura: null } });
+  }
+  if (f.spese?.length) await D.aggiornaSpese(f.spese, { fatturataIl: null, fatturaRif: null });
+  await D.salvaFattura({ ...f, stato: "Bozza", numero: null, fatturataIl: null, fatturataDa: null, annullata: { numero: f.numero, il: new Date().toISOString(), da: D.utenteCorrente().nome } });
 }
 
 /** Stampa (o salva in PDF) la bozza con la distinta delle prestazioni. */
@@ -301,7 +336,7 @@ function stampaBozza(c, b) {
   .bozza{color:#B42318;font-weight:bold;letter-spacing:.05em}.salto{page-break-before:always}</style></head><body>
   <div class="mitt">Conta Plus Fiduciaria SA</div>
   <div class="dest">${e(c.ragioneSociale)}<br>${e(c.indirizzo || "")}<br>${e([c.npa, c.localita].filter(Boolean).join(" "))}</div>
-  <h1>Fattura <span class="bozza">BOZZA</span></h1><div>Data: ${e(fmtData((b.creataIl || "").slice(0, 10)))} · Cliente ${e(c.codice)}</div>
+  <h1>Fattura ${b.stato === "Emessa" ? e(b.numero || "") : '<span class="bozza">BOZZA</span>'}</h1><div>Data: ${e(fmtData(b.fatturataIl || (b.creataIl || "").slice(0, 10)))} · Cliente ${e(c.codice)}</div>
   <table><thead><tr><th>Prestazione</th><th class="n">CHF</th></tr></thead><tbody>
   ${b.righe.map(x => `<tr><td>${e(x.testo)}${x.iva ? "" : " *"}</td><td class="n">${fmtNum(x.importo)}</td></tr>`).join("")}</tbody>
   <tfoot><tr><td>Totale prestazioni soggette a IVA</td><td class="n">${fmtNum(b.base)}</td></tr>

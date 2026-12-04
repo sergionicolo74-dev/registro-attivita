@@ -23,6 +23,9 @@ service cloud.firestore {
     match /clienti/{id} {
       allow read: if attivo();
       allow write: if admin();
+      // gli utenti (responsabili del mandato) possono aggiornare solo "Servizi e scadenze"
+      allow update: if attivo() && request.resource.data.diff(resource.data).affectedKeys()
+        .hasOnly(["servizi", "revisione", "contabilitaPeriodicita", "iva", "giornoPaga", "dipendenti", "cassaAvs", "lainf", "lpp", "serviziAggiornati", "aggiornato", "aggiornatoDa"]);
     }
     // Persone e contatti: tutti leggono e aggiornano i contatti, solo gli amministratori eliminano
     match /persone/{id} {

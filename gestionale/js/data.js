@@ -144,6 +144,9 @@ export const salvaUtente = (u) => scrivi("utenti", u);
 export const listaClienti = () => lista("clienti");
 export const leggiCliente = (id) => leggi("clienti", id);
 export const salvaCliente = (c) => scrivi("clienti", c);
+/** Campi "Servizi e scadenze" che anche gli utenti (responsabili del mandato) possono modificare. */
+export const CAMPI_SERVIZI = ["servizi", "revisione", "contabilitaPeriodicita", "iva", "giornoPaga", "dipendenti", "cassaAvs", "lainf", "lpp", "serviziAggiornati"];
+export const salvaServiziCliente = (id, dati) => scrivi("clienti", { id, ...Object.fromEntries(CAMPI_SERVIZI.filter(k => k in dati).map(k => [k, dati[k]])) });
 /** Elimina un cliente (solo amministratori), con i suoi dati KYC. Va usato solo per clienti vuoti. */
 export async function eliminaCliente(id) { await elimina("clienti", id); await elimina("clienti_kyc", id).catch(() => {}); }
 export const leggiKycCliente = (id) => ADMIN() ? leggi("clienti_kyc", id) : Promise.resolve(null);

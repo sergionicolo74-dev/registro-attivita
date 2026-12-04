@@ -433,12 +433,14 @@ function schedaMandati(p, c, ricarica, kyc) {
 
 // ---------- Servizi ----------
 async function schedaServizi(p, c, ricarica, persone = [], cliPer = {}) {
-  const admin = D.isAdmin(), s = c.servizi || {};
+  const s = c.servizi || {};
+  const puo = true; // tutti gli utenti attivi: lo fa direttamente il responsabile del mandato
   const prossime = await prossimeDelCliente(c).catch(() => []);
   // Dichiarazioni fiscali private delle persone della società (collegate al loro cliente persona fisica)
   const conDF = persone.filter(x => x.clientePF && cliPer[x.clientePF]);
   const dfProssime = await Promise.all(conDF.map(x => prossimeDelCliente(cliPer[x.clientePF]).then(l => l.find(o => o.servizio === "dichiarazione" || /dichiarazione/i.test(o.etichetta))).catch(() => null)));
-  p.innerHTML = `<form class="pannello"><fieldset ${admin ? "" : "disabled"} style="border:0;padding:0;margin:0">
+  const agg = c.serviziAggiornati;
+  p.innerHTML = `<form class="pannello"><fieldset ${puo ? "" : "disabled"} style="border:0;padding:0;margin:0">
     <h3 style="font-size:14px;margin-bottom:10px">Servizi svolti dallo studio</h3>
     <div class="servizi">${SERVIZI.map(([k, n]) => `<label><input type="checkbox" name="servizi.${k}" ${s[k] || (k === "revisione" && c.revisione) ? "checked" : ""}> ${e(n)}</label>`).join("")}</div>
     <div class="sezione"><h3>Dati per il calcolo delle scadenze</h3><div class="griglia">
@@ -449,7 +451,7 @@ async function schedaServizi(p, c, ricarica, persone = [], cliPer = {}) {
       ${campo("dipendenti", "N. dipendenti", c.dipendenti, "number")}${campo("cassaAvs", "Cassa AVS", c.cassaAvs)}
       ${campo("lainf", "Assicuratore LAINF", c.lainf)}${campo("lpp", "Istituto LPP", c.lpp)}
     </div></div></fieldset>
-    ${admin ? '<div class="azioni"><button class="btn primario">Salva</button></div>' : ""}</form>
+    ${puo ? `<div class="azioni">${agg ? `<span class="tenue" style="font-size:13px;margin-right:auto">Ultima modifica: ${e(agg.da || "")} il ${e(fmtData((agg.il || "").slice(0, 10)))}</span>` : ""}<button class="btn primario">Salva</button></div>` : ""}</form>
     <div class="pannello" style="margin-top:14px"><h3 style="font-size:14px;margin-bottom:10px">Prossime scadenze</h3>
       ${prossime.length ? `<ul class="prossime-s">${prossime.map(o => { const g = urgenzaScadenza(o); return `<li><span class="d">${e(fmtData(o.data))}</span><span style="flex:1">${e(o.etichetta)}</span>${g ? stato(g === "preavviso" ? "info" : g, g === "scaduto" ? "Scaduta" : g === "urgente" ? "Entro 5 giorni" : "Preavviso") : ""}${o.stato !== "Da fare" ? stato("neutro", o.stato) : ""}</li>`; }).join("")}</ul>`
         : '<p class="tenue">Nessuna scadenza aperta. Spunta i servizi qui sopra per generarle.</p>'}
@@ -460,12 +462,13 @@ async function schedaServizi(p, c, ricarica, persone = [], cliPer = {}) {
           <td><a href="#/clienti/${encodeURIComponent(y.id)}/dati">${e(y.codice)} · ${e(y.ragioneSociale)}</a></td>
           <td>${o ? `${e(fmtData(o.data))} ${o.stato !== "Da fare" ? stato("neutro", o.stato) : ""}${g ? stato(g === "preavviso" ? "info" : g, g === "scaduto" ? "Scaduta" : g === "urgente" ? "Entro 5 giorni" : "Preavviso") : ""}` : '<span class="tenue">–</span>'}</td></tr>`; }).join("")}</tbody></table>`
         : '<p class="tenue">Nessuna. Per collegarne una: scheda Persone → Modifica → "Dichiarazione fiscale privata".</p>'}</div>` : ""}`;
-  if (!admin) return;
+  if (!puo) return;
   p.querySelector("form").addEventListener("submit", async ev => {
     ev.preventDefault();
     const d = leggiForm(ev.target);
     if (d.giornoPaga != null && (d.giornoPaga < 1 || d.giornoPaga > 31 || !Number.isInteger(d.giornoPaga))) { avviso("Giorno di paga: un numero da 1 a 31"); return; }
-    await D.salvaCliente({ ...c, ...d, revisione: !!d.servizi.revisione, iva: { ...c.iva, ...d.iva } });
+    const u = D.utenteCorrente();
+    await D.salvaServiziCliente(c.id, { ...d, revisione: !!d.servizi.revisione, iva: { ...c.iva, ...d.iva }, serviziAggiornati: { da: u.nome, il: new Date().toISOString() } });
     avviso("Servizi salvati"); ricarica();
   });
 }

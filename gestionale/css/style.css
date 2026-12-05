@@ -580,3 +580,6 @@ strong.neg, .kpi-b strong.neg { color: var(--rosso); }
 .tab-f tr.rettificata td { background: #FFF8E6; }
 .bozza-f tfoot td { font-weight: 600; }
 .bozza-f tr.tot-f td { border-top: 2px solid var(--inchiostro); font-size: 16px; }
+.bozza-f tr.cat-f td { font-weight: 700; padding-top: 14px; border-bottom: 1px solid var(--inchiostro); background: none; }
+.bozza-f tr.sub-f td { font-style: italic; color: var(--tenue); }
+.bozza-f textarea.det-f { display: block; width: 100%; margin-top: 4px; font-size: 13px; color: var(--tenue); padding: 4px 6px; min-height: 0; }

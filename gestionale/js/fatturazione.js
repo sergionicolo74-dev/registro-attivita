@@ -141,7 +141,7 @@ function elenco(el, d) {
   ${d.emesse.length ? `<section class="pannello" style="margin-top:16px"><div class="testa-d"><h2>Fatture emesse</h2><span class="tenue" style="font-size:13px">le ultime ${Math.min(d.emesse.length, 30)}${D.isAdmin() ? " · solo l'amministratore può annullarle" : ""}</span></div>
     <div class="scorri"><table class="tabella"><thead><tr><th>Numero</th><th>Data</th><th>Cliente</th><th class="num">Totale CHF</th><th>Emessa da</th><th></th></tr></thead><tbody>
     ${d.emesse.slice(0, 30).map(f => `<tr><td>${e(f.numero || "")}</td><td>${e(fmtData(f.fatturataIl))}</td><td>${d.cliPer[f.clienteId] ? e(nomeCli(f.clienteId)) : "–"}</td><td class="num">${fmtNum(f.totale || 0)}</td><td>${e(f.fatturataDa || "")}</td>
-      <td style="white-space:nowrap"><button class="btn piccolo" data-ristampa="${e(f.id)}">🖨 Stampa</button>${D.isAdmin() ? ` <button class="btn piccolo" data-annulla="${e(f.id)}">Annulla fattura</button>` : ""}</td></tr>`).join("")}
+      <td style="white-space:nowrap"><button class="btn piccolo" data-ristampa="${e(f.id)}">👁 Vedi</button>${D.isAdmin() ? ` <button class="btn piccolo" data-annulla="${e(f.id)}">Annulla fattura</button>` : ""}</td></tr>`).join("")}
     </tbody></table></div></section>` : ""}
   <p class="tenue" style="font-size:13px;margin-top:8px">Ordinati dal cliente con più minuti aperti. "CHF da fatturare" = ore extra (minuti da fatturare × tariffa) + onorari dei periodi già finiti + pratiche concluse + spese. Clic sul cliente per il dettaglio.</p>`;
   let t;
@@ -291,7 +291,7 @@ function dettaglio(el, d) {
         ${b.fuori ? `<tr><td>Tasse ed emolumenti anticipati (fuori IVA)</td><td class="num">${fmtNum(b.fuori)}</td></tr>` : ""}
         <tr class="tot-f"><td>Totale CHF</td><td class="num">${fmtNum(b.totale)}</td></tr></tfoot></table>
       <div class="azioni" style="justify-content:flex-start;flex-wrap:wrap">
-        <button class="btn" id="stampa-b">🖨 Stampa bozza e distinta</button>
+        <button class="btn" id="stampa-b">👁 Vedi la fattura</button>
         <span style="flex:1"></span>
         <label for="num-f" style="margin:0">N. fattura</label><input id="num-f" style="width:130px" placeholder="es. 2026-0153">
         <label for="data-f" style="margin:0">del</label><input id="data-f" style="width:110px" value="${e(fmtData(d.oggi))}" inputmode="decimal">
@@ -366,7 +366,7 @@ async function annullaFattura(f, d) {
   await D.salvaFattura({ ...f, stato: "Bozza", numero: null, fatturataIl: null, fatturataDa: null, annullata: { numero: f.numero, il: new Date().toISOString(), da: D.utenteCorrente().nome } });
 }
 
-/** Stampa (o salva in PDF) la bozza con la distinta delle prestazioni. */
+/** Apre in un'altra pagina la fattura (bozza o emessa) con la distinta delle prestazioni, per vedere come è fatta. */
 function stampaBozza(c, b) {
   const w = window.open("", "_blank");
   if (!w) { avviso("Il browser ha bloccato la finestra: consenti i pop-up per questo sito"); return; }
@@ -393,6 +393,6 @@ function stampaBozza(c, b) {
     ${rr.map(x => `<tr><td style="white-space:nowrap">${e(fmtData(x.data))}</td><td>${e(x.testo)}</td><td class="n">${x.minuti}</td></tr>`).join("")}
     <tr class="sub"><td></td><td>Totale ${e((NOME_CAT[cat] || "").toLowerCase())}</td><td class="n">${rr.reduce((s, x) => s + x.minuti, 0)} (${hh(rr.reduce((s, x) => s + x.minuti, 0))})</td></tr>`).join("")}</tbody>
   <tfoot><tr><td></td><td>Totale</td><td class="n">${totMin} (${hh(totMin)})</td></tr></tfoot></table>` : ""}
-  <script>window.onload=()=>window.print()<\/script></body></html>`);
+  </body></html>`);
   w.document.close();
 }

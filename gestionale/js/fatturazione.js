@@ -162,7 +162,7 @@ function elenco(el, d) {
   const T = righe.reduce((t, v) => ({ extraF: t.extraF + v.extraF, chf: t.chf + v.chf, daFatt: t.daFatt + v.daFatt }), { extraF: 0, chf: 0, daFatt: 0 });
   const nPronti = righe.filter(v => v.pronti.length).length, nFissi = righe.filter(v => v.fissi.length).length, nOltre = righe.filter(v => v.oltre?.perc > SOGLIA_OLTRE).length;
   const stralcio = d.stralciAnno.reduce((s, r) => s + r.strac, 0);
-  const oltreTxt = x => !x ? "–" : `<span class="${x.perc > SOGLIA_OLTRE ? "neg" : x.perc > 100 ? "att-o" : "tenue"}">${x.oltre > 0 ? "+" : "−"}${hh(Math.abs(x.oltre))} (${x.perc}%)</span><div class="tenue" style="font-size:11px;white-space:nowrap">${e(NOME_MANDATO[x.k])} · ${e(breve(x.p))}</div>`;
+  const oltreTxt = x => !x ? "–" : `<span class="${x.perc > SOGLIA_OLTRE ? "neg" : x.perc > 100 ? "att-o" : "tenue"}">${x.oltre > 0 ? "+" : "−"}${hh(Math.abs(x.oltre))} (${x.perc}%)</span><div class="tenue" style="font-size:11px">${e(x.k === "contabilita" ? "Contabilità" : NOME_MANDATO[x.k])} · ${e(breve(x.p))}</div>`;
 
   el.innerHTML = `
   <div class="testata"><div><h1>Fatturazione</h1><div class="tenue">Cosa c'è da fatturare, cliente per cliente</div></div>
@@ -177,17 +177,16 @@ function elenco(el, d) {
     <div class="kpi-b"><span class="tenue">Totale da fatturare</span><strong>CHF ${fmtNum(r2(T.daFatt))}</strong><span class="tenue">IVA esclusa</span></div>
     <div class="kpi-b"><span class="tenue">Non fatturato ${d.oggi.slice(0, 4)}</span><strong>${min(stralcio)}</strong><span class="tenue">rettifiche</span></div>
   </div>
-  <div class="pannello" style="padding:0"><div class="scorri"><table class="tabella fatt-el"><thead><tr><th>Cliente</th><th>Lavori del periodo</th>
-    <th class="num">Ore extra</th><th class="num">Nel mandato rispetto al previsto</th><th>Onorari fissi</th><th class="num">Pratiche e spese</th><th class="num">Totale CHF</th><th></th></tr></thead><tbody>
-    ${righe.map(v => `<tr data-cli="${e(v.id)}" tabindex="0"${v.pronti.length ? ' class="riga-pronta"' : ""}><td><a href="#" data-apri="${e(v.id)}">${e(nomeCli(v.id))}</a></td>
-      <td style="white-space:nowrap">${v.pronti.length ? stato("ok", `Chiusi: ${periodiBrevi(v.pronti)}`) : v.inCorso ? stato("neutro", "In corso") : ""}</td>
+  <div class="pannello" style="padding:0"><table class="tabella fatt-el"><colgroup><col style="width:30%"><col style="width:15%"><col style="width:10%"><col style="width:15%"><col style="width:11%"><col style="width:9%"><col style="width:10%"></colgroup>
+    <thead><tr><th>Cliente</th><th>Lavori chiusi</th><th class="num">Ore extra</th><th class="num">Mandato / previsto</th><th>Onorari fissi</th><th class="num">Pratiche, spese</th><th class="num">Totale CHF</th></tr></thead><tbody>
+    ${righe.map(v => `<tr data-cli="${e(v.id)}" tabindex="0"${v.pronti.length ? ' class="riga-pronta"' : ""}><td title="${e(nomeCli(v.id))}"><a href="#" data-apri="${e(v.id)}">${e(nomeCli(v.id))}</a></td>
+      <td title="${v.pronti.length ? e(periodiBrevi(v.pronti)) : ""}">${v.pronti.length ? stato("ok", `fino a ${breve(v.pronti.reduce((m, x) => x.p.a > m.p.a ? x : m).p)}`) : v.inCorso ? stato("neutro", "In corso") : ""}</td>
       <td class="num">${v.extraF ? `<strong class="extra-f">${hh(v.extraF)}</strong><div class="tenue" style="font-size:12px">CHF ${fmtNum(r2(v.chf))}</div>` : "–"}</td>
       <td class="num">${oltreTxt(v.oltre)}</td>
-      <td style="white-space:nowrap">${v.fissi.length ? stato("info", `${v.fissi.length} ${v.fissi.length === 1 ? "onorario" : "onorari"} · ${breve(v.fissi[0].p)}`) : ""}</td>
+      <td title="${v.fissi.map(x => NOME_MANDATO[x.k]).join(", ")}">${v.fissi.length ? stato("info", `${v.fissi.length} · ${breve(v.fissi[0].p)}`) : ""}</td>
       <td class="num">${v.prat + v.spese ? fmtNum(r2(v.prat + v.spese)) : "–"}</td>
-      <td class="num"><strong>${v.daFatt ? fmtNum(r2(v.daFatt)) : "–"}</strong></td>
-      <td>${bozzaDi[v.id] ? stato("info", "Bozza pronta") : ""}</td></tr>`).join("") || '<tr><td colspan="8" class="vuoto">Niente da fatturare.</td></tr>'}
-  </tbody><tfoot><tr><td>Totale</td><td></td><td class="num">${hh(T.extraF)}</td><td></td><td></td><td></td><td class="num">${fmtNum(r2(T.daFatt))}</td><td></td></tr></tfoot></table></div></div>
+      <td class="num"><strong>${v.daFatt ? fmtNum(r2(v.daFatt)) : "–"}</strong>${bozzaDi[v.id] ? `<div>${stato("info", "Bozza")}</div>` : ""}</td></tr>`).join("") || '<tr><td colspan="7" class="vuoto">Niente da fatturare.</td></tr>'}
+  </tbody><tfoot><tr><td>Totale</td><td></td><td class="num">${hh(T.extraF)}</td><td></td><td></td><td></td><td class="num">${fmtNum(r2(T.daFatt))}</td></tr></tfoot></table></div>
   ${d.emesse.length ? `<section class="pannello" style="margin-top:16px"><div class="testa-d"><h2>Fatture emesse</h2><span class="tenue" style="font-size:13px">le ultime ${Math.min(d.emesse.length, 30)}${D.isAdmin() ? " · solo l'amministratore può annullarle" : ""}</span></div>
     <div class="scorri"><table class="tabella"><thead><tr><th>Numero</th><th>Data</th><th>Cliente</th><th class="num">Totale CHF</th><th>Emessa da</th><th></th></tr></thead><tbody>
     ${d.emesse.slice(0, 30).map(f => `<tr><td>${e(f.numero || "")}</td><td>${e(fmtData(f.fatturataIl))}</td><td>${d.cliPer[f.clienteId] ? e(nomeCli(f.clienteId)) : "–"}</td><td class="num">${fmtNum(f.totale || 0)}</td><td>${e(f.fatturataDa || "")}</td>

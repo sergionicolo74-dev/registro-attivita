@@ -688,3 +688,5 @@ h2 .extra-f, h3 .extra-f { font-size: 13px; margin-left: 8px; background: #FFF1D
 .sotto-f { font-size: 14px; margin: 12px 0 6px; }
 .nel-f { margin-top: 10px; }
 .nel-f summary { cursor: pointer; font-size: 13px; color: var(--tenue); padding: 4px 0; }
+.fatt-el td:first-child, .fatt-el th:first-child { white-space: nowrap; }
+.lav-f { font-size: 12px; margin-left: 6px; cursor: help; }

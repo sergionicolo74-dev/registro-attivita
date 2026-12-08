@@ -744,3 +744,10 @@ a.kpi-b:hover { border-color: var(--inchiostro); }
 .legenda-h i { display: inline-block; width: 10px; height: 10px; margin-right: 4px; vertical-align: -1px; border-radius: 2px; }
 .legenda-h i.gg-pres-l { height: 0; border-top: 2px dashed #1A1A18; width: 14px; border-radius: 0; }
 .gg.festivo .gg-col { background: repeating-linear-gradient(45deg, #F4F2EE 0 6px, #E8E5DE 6px 12px); } .gg.festivo .gg-num { color: var(--tenue); font-weight: 400; }
+/* Vacanze: festivi ticinesi ben visibili (diversi dal fine settimana) */
+th.fest, td.fest { background: #FBE9E7 !important; color: #A32D2D; }
+th.fest span { font-weight: 700; }
+.cal-g.fest { background: #FBE9E7; }
+.cal-g.fest .cal-n span { color: #A32D2D; font-weight: 600; }
+.mini-d.fest { background: #F7C9C3; color: #791F1F; font-weight: 700; border-radius: 3px; }
+.pv.fest-l { background: #FBE9E7; color: #A32D2D; border: 1px solid #F09595; }

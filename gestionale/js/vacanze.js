@@ -60,10 +60,10 @@ export async function vistaVacanze(el) {
   ${legendaPersone(utenti, col)}
   ${vistaV === "tabella" ? `<section class="pannello" style="padding:0;margin-bottom:14px"><div class="scorri"><table class="piano">
     <thead><tr><th class="nome">Collaboratore</th>${giorni.map(d => { const gs = giornoSettimana(d), lib = gs >= 5 || fest[d];
-      return `<th class="${lib ? "lib" : ""}${d === oggi ? " oggi" : ""}" title="${e(fest[d] || "")}"><span>${GIORNI[gs].charAt(0)}</span>${+d.slice(8)}</th>`; }).join("")}</tr></thead>
+      return `<th class="${lib ? "lib" : ""}${fest[d] ? " fest" : ""}${d === oggi ? " oggi" : ""}" title="${e(fest[d] ? fest[d] + " (festivo)" : "")}"><span>${fest[d] ? "F" : GIORNI[gs].charAt(0)}</span>${+d.slice(8)}</th>`; }).join("")}</tr></thead>
     <tbody>${utenti.map(x => `<tr><th class="nome">${e(x.nome || x.id)}</th>${giorni.map(d => {
       const gs = giornoSettimana(d), lib = gs >= 5 || fest[d], v = cella(x.id, d);
-      if (lib) return `<td class="lib${d === oggi ? " oggi" : ""}"${fest[d] ? ` title="${e(fest[d])}"` : ""}></td>`;
+      if (lib) return `<td class="lib${fest[d] ? " fest" : ""}${d === oggi ? " oggi" : ""}"${fest[d] ? ` title="${e(fest[d])} (festivo)"` : ""}></td>`;
       if (!v) return `<td class="${d === oggi ? "oggi" : ""}"></td>`;
       const cl = v.stato === "Richiesta" ? "chiesta" : v.tipo === "Vacanza" ? "vac" : "alt";
       const t = `${x.nome}: ${v.tipo}${v.mezza ? " (mezza giornata)" : ""}${v.stato === "Richiesta" ? " — da approvare" : ""}`;
@@ -71,7 +71,7 @@ export async function vistaVacanze(el) {
       return `<td class="${d === oggi ? "oggi" : ""}"><button type="button" class="pv ${cl}"${st} data-apri="${e(v.id)}" title="${e(t)}" aria-label="${e(t + " " + fmtData(d))}">${v.stato === "Richiesta" ? "?" : SIGLA[v.tipo] || "•"}${v.mezza ? "½" : ""}</button></td>`;
     }).join("")}</tr>`).join("")}</tbody></table></div>
     <p class="legenda" style="padding:10px 14px">${[["vac", "V", "Vacanza approvata"], ["alt", "R", "Recupero ore / A Assenza"], ["chiesta", "?", "Richiesta da approvare"]].map(([c, s, n]) => `<span><span class="pv ${c}" aria-hidden="true">${s}</span> ${n}</span>`).join("")}
-      <span><span class="pv lib-l" aria-hidden="true"></span> Fine settimana e festivi ticinesi</span></p></section>` : scala === "anno" ? calendarioAnno(anno, utenti, attive, col, oggi) : calendarioMese(mese, utenti, attive, col, oggi, admin, u)}
+      <span><span class="pv lib-l" aria-hidden="true"></span> Fine settimana</span><span><span class="pv fest-l" aria-hidden="true">F</span> Festivo ticinese</span></p></section>` : scala === "anno" ? calendarioAnno(anno, utenti, attive, col, oggi) : calendarioMese(mese, utenti, attive, col, oggi, admin, u)}
   <section class="pannello"><h2 style="font-size:15px;margin-bottom:10px">Saldo vacanze ${anno}</h2>
     <table class="tabella"><thead><tr><th>Collaboratore</th><th class="num">Diritto</th><th class="num">Approvate</th><th class="num">In attesa</th><th class="num">Restanti</th><th style="width:40%"></th></tr></thead><tbody>
     ${utenti.filter(x => admin || x.id === u.uid).map(x => {
@@ -218,11 +218,11 @@ function calendarioMese(mese, utenti, attive, col, oggi, admin, u) {
     <div class="cal-griglia">${giorni.map(d => {
       const fuori = d.slice(0, 7) !== mese, gs = giornoSettimana(d), lib = gs >= 5 || fest[d];
       const ass = lib ? [] : attive.filter(v => dentro(v, d)).sort(ord);
-      return `<div class="cal-g${fuori ? " fuori" : ""}${lib ? " lib" : ""}${d === oggi ? " oggi" : ""}"${!lib && !fuori ? ` data-nuovo="${d}" title="Clic per ${admin ? "inserire un'assenza" : "chiedere una vacanza"} dal ${fmtData(d)}"` : ""}>
+      return `<div class="cal-g${fuori ? " fuori" : ""}${lib ? " lib" : ""}${fest[d] && !fuori ? " fest" : ""}${d === oggi ? " oggi" : ""}"${!lib && !fuori ? ` data-nuovo="${d}" title="Clic per ${admin ? "inserire un'assenza" : "chiedere una vacanza"} dal ${fmtData(d)}"` : ""}>
         <div class="cal-n"><strong>${+d.slice(8)}</strong>${fest[d] ? `<span>${e(fest[d])}</span>` : ""}${!lib && !fuori && ass.length ? `<span class="cal-cnt">${ass.length} ${ass.length === 1 ? "assente" : "assenti"}</span>` : ""}</div>
         ${ass.map(v => chip(v, col)).join("")}</div>`;
     }).join("")}</div>
-    <p class="tenue" style="font-size:13px;margin-top:10px">Clicca un giorno libero per ${admin ? "inserire un'assenza" : "chiedere una vacanza"}; clicca un nome per i dettagli. Fine settimana e festivi ticinesi sono grigi.</p></section>`;
+    <p class="tenue" style="font-size:13px;margin-top:10px">Clicca un giorno libero per ${admin ? "inserire un'assenza" : "chiedere una vacanza"}; clicca un nome per i dettagli. Fine settimana in grigio, festivi ticinesi in rosso chiaro con il nome della festa.</p></section>`;
 }
 
 function calendarioAnno(anno, utenti, attive, col, oggi) {
@@ -235,7 +235,7 @@ function calendarioAnno(anno, utenti, attive, col, oggi) {
         if (d.slice(0, 7) !== primo.slice(0, 7)) return "<span></span>";
         const lib = giornoSettimana(d) >= 5 || fest[d], ass = lib ? [] : attive.filter(v => dentro(v, d));
         const t = ass.length ? `${fmtData(d)}: ${ass.map(v => v.nome + (v.stato === "Richiesta" ? " (richiesta)" : "")).join(", ")}` : fmtData(d) + (fest[d] ? " " + fest[d] : "");
-        return `<span class="mini-d${lib ? " lib" : ""}${d === oggi ? " oggi" : ""}" title="${e(t)}">${+d.slice(8)}${ass.length ? `<b>${ass.slice(0, 4).map(v => `<i class="${v.stato === "Richiesta" ? "pend" : ""}" style="--c:${col[v.uid]}"></i>`).join("")}</b>` : ""}</span>`;
+        return `<span class="mini-d${lib ? " lib" : ""}${fest[d] ? " fest" : ""}${d === oggi ? " oggi" : ""}" title="${e(t)}">${+d.slice(8)}${ass.length ? `<b>${ass.slice(0, 4).map(v => `<i class="${v.stato === "Richiesta" ? "pend" : ""}" style="--c:${col[v.uid]}"></i>`).join("")}</b>` : ""}</span>`;
       }).join("")}</div></div>`;
   }).join("")}</div>
   <p class="tenue" style="font-size:13px;margin-top:10px">Sotto ogni giorno una lineetta per ogni persona assente, nel suo colore. Passa sopra un giorno per vedere i nomi; clicca il mese per aprirlo.</p></section>`;

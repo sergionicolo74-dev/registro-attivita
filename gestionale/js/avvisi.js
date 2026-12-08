@@ -41,7 +41,15 @@ export async function avvisiDi(uid, profilo, dati = {}) {
 }
 
 /** Riquadro degli avvisi (compatto). Ritorna "" se non c'è niente da segnalare e ok = false. */
-export function htmlAvvisi(av, { ok = true, link = true } = {}) {
+export function htmlAvvisi(av, { ok = true, link = true, sobrio = false } = {}) {
+  if (sobrio) {
+    // versione discreta, sotto la tabella delle Presenze: due righe di testo con i giorni cliccabili
+    const giorni = (lista, testo) => lista.map(x => `<button type="button" class="link-g" data-vai-giorno="${x.data || x}">${e(testo(x))}</button>`).join(", ");
+    const r = [];
+    if (av.mancanti.length) r.push(`<p><span class="punto-r" aria-hidden="true"></span>${av.mancanti.length} ${av.mancanti.length === 1 ? "giorno" : "giorni"} senza presenza: ${giorni(av.mancanti.slice(-8).reverse(), d => fmtData(d).slice(0, 5))}${av.mancanti.length > 8 ? " …" : ""}</p>`);
+    if (av.buchi.length) r.push(`<p><span class="punto-r" aria-hidden="true"></span>${fmtDurata(av.minBuchi)} di presenza non registrate nel Registro ore: ${giorni(av.buchi.slice(0, 8), b => `${fmtData(b.data).slice(0, 5)} (${fmtDurata(b.min)})`)}${av.buchi.length > 8 ? " …" : ""}</p>`);
+    return r.length ? r.join("") : `<p class="tenue">✓ Presenze e ore in ordine</p>`;
+  }
   const righe = [];
   if (av.mancanti.length) righe.push(`<div class="avv-riga">${stato("urgente", `${av.mancanti.length} ${av.mancanti.length === 1 ? "giorno" : "giorni"} senza presenza`)}
     <div class="avv-date">${av.mancanti.slice(-6).reverse().map(d => `<button type="button" class="chip-g" data-vai-giorno="${d}">${e(fmtData(d).slice(0, 5))}</button>`).join("")}${av.mancanti.length > 6 ? `<span class="tenue">e altri ${av.mancanti.length - 6}</span>` : ""}</div></div>`);

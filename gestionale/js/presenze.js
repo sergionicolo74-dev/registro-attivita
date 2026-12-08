@@ -124,8 +124,9 @@ export async function vistaPresenze(el) {
   <div class="pres-layout"><div class="pres-main">
   ${modo === "anno" ? tabellaAnno(colonne, tot) : tabellaGiorni()}
   ${modo !== "anno" ? `<p class="tenue" style="margin-top:10px">Scrivi l'ora di entrata e di uscita (es. 8:00 e 17:30) e scegli la pausa: le ore lavorate si calcolano da sole. L'entrata si può segnare all'arrivo e l'uscita a fine giornata. Il pulsante "Standard" inserisce l'orario del profilo. Per le assenze indica solo il tipo: il motivo non si registra. Si salva da solo.</p>` : ""}
+  <section class="avvisi-p avvisi-sobri" aria-label="Da sistemare">${htmlAvvisi(avv, { sobrio: true })}</section>
   </div><aside class="pres-lato" aria-label="Riepilogo">
-  <section class="pannello avvisi-p"><h3>Da sistemare</h3>${htmlAvvisi(avv)}</section>
+  ${graficoOre(colonne, tot, modo)}
   <div class="kpi-mini">
     <div class="kpi-b fermo"><span class="tenue">Dovute ${dicitura}</span><strong>${fmtDurata(rTutto.dovute)}</strong>${rPer.dovute !== rTutto.dovute ? `<span class="tenue">${fmtDurata(rPer.dovute)} fino a ${e(fmtData(fineCalc))}</span>` : ""}</div>
     <div class="kpi-b fermo"><span class="tenue">Lavorate</span><strong>${fmtDurata(rPer.lavorate)}</strong>${rPer.credito ? `<span class="tenue">+ ${fmtDurata(rPer.credito)} assenze/vacanze</span>` : ""}</div>
@@ -134,7 +135,6 @@ export async function vistaPresenze(el) {
     <div class="kpi-b fermo"><span class="tenue">Vacanze ${anno}</span><strong>${String(rAnno.vacanze).replace(".5", "½")} ${rAnno.vacanze === 1 ? "giorno" : "giorni"}</strong>${profilo.giorniVacanza ? `<span class="tenue">su ${String(dirittoVacanze(profilo)).replace(".5", "½")}</span>` : ""}</div>
     <div class="kpi-b fermo"><span class="tenue">Giorni da compilare</span><strong>${rPer.daCompilare ? stato("urgente", String(rPer.daCompilare)) : stato("ok", "0")}</strong>${modo === "settimana" && arretrate.length ? `<span class="tenue">+ ${arretrate.reduce((s, x) => s + x.n, 0)} nelle settimane passate</span>` : ""}</div>
   </div>
-  ${graficoOre(colonne, tot, modo)}
   </aside></div>
   `;
 

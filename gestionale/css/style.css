@@ -635,3 +635,12 @@ strong.neg, .kpi-b strong.neg { color: var(--rosso); }
 .tabella.presenze .btn.piccolo { padding: 3px 8px; }
 .pres-main .scorri { overflow-x: visible; }
 .sezione-u h3 { font-size: 14px; margin: 8px 0 0; padding-top: 10px; border-top: 1px solid var(--linea); }
+/* grafico presenze: colori pieni, niente righe diagonali */
+.gb-vuoto { background: #EBC3BE; border: 0; }
+.gb-legenda i.gb-vuoto { background: #EBC3BE; border: 0; }
+/* avvisi discreti sotto la tabella delle presenze */
+.avvisi-sobri { margin-top: 10px; font-size: 13px; color: var(--inchiostro); }
+.avvisi-sobri p { margin: 0 0 4px; }
+.avvisi-sobri .punto-r { display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: var(--rosso); margin-right: 7px; vertical-align: 1px; }
+.avvisi-sobri .link-g { background: none; border: 0; padding: 0; font: inherit; color: var(--rosso); text-decoration: underline; cursor: pointer; }
+.pres-lato .graf-ore .gb-grafico { height: 165px; }

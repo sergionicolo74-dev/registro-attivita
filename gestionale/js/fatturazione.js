@@ -15,7 +15,7 @@ let ordine = "pronti";   // ordine dell'elenco
 const GIORNI_FINE_FISSI = 15;   // onorari fissi: si segnalano da 15 giorni prima della fine del periodo
 const SOGLIA_OLTRE = 115;
 // nome breve del lavoro, al posto di "onorario": Contabilità 3° trimestre 2026, Domiciliazione 2026
-const LAVORO = { contabilita: "Contabilità", stipendi: "Stipendi", funzione: "Funzione societaria", domiciliazione: "Domiciliazione", intestazione: "Intestazione fiduciaria" };
+const LAVORO = { contabilita: "Contabilità", stipendi: "Stipendi", dichiarazione: "Dichiarazione fiscale", funzione: "Funzione societaria", domiciliazione: "Domiciliazione", intestazione: "Intestazione fiduciaria" };
 const nomeLavoro = k => LAVORO[k] || NOME_MANDATO[k] || k;       // ore nel mandato oltre il 115% del previsto: in evidenza
 
 const min = m => `${Math.round(m || 0)} min`;
@@ -60,12 +60,14 @@ export function periodiDaFatturare(clienti, fatture, scadenze, oggi) {
       for (const y of [anno - 1, anno, anno + 1]) for (const p of periodiFatturazione(freqMandato(k, m), y)) {
         const id = `${c.id}_${k}_${p.periodo}`;
         // periodo finito = da fatturare; periodo in corso (o che inizia entro 31 giorni) = si può fatturare in anticipo
-        const anticipo = p.a >= oggi;
-        if (fattPer.has(id) || p.a < "2026-01-01" || (anticipo && (unAnticipo || p.da > aggiungiGiorni(oggi, 31)))) continue;
+        const anticipo = p.a >= oggi, df = k === "dichiarazione";
+        // la DF di un anno si fattura l'anno dopo, quando è depositata: dal 2025; mai in anticipo
+        if (fattPer.has(id) || p.a < (df ? "2025-01-01" : "2026-01-01") || (anticipo && (df || unAnticipo || p.da > aggiungiGiorni(oggi, 31)))) continue;
         if (anticipo) unAnticipo = true;
         // onorari fissi (funzione, domiciliazione, intestazione): fattura separata, da fatturare negli ultimi 15 giorni del periodo
         const fisso = senzaOre(k), st = prontoDaFatturare(k, p, sc, oggi);
         if (fisso) st.pronto = giorniA(p.a, new Date(oggi + "T12:00:00")) <= GIORNI_FINE_FISSI;
+        if (df && st.lavori.length && st.lavori.every(o => o.prima)) continue;   // DF chiusa prima dell'avvio: già fatturata allora
         out.push({ id, clienteId: c.id, k, p, importo: r2(Number(m.budget) * p.quota), anticipo, fisso, ...st });
       }
     }

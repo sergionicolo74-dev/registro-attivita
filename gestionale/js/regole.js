@@ -146,6 +146,7 @@ export const GIORNI = ["Lu", "Ma", "Me", "Gi", "Ve", "Sa", "Do"];
 export const TIPI_MANDATO = [
   ["contabilita", "Contabilità e Tax"],
   ["stipendi", "Stipendi"],
+  ["dichiarazione", "Dichiarazione fiscale"],   // solo persone fisiche (per le società la DF è compresa nella contabilità)
   ["funzione", "Funzione societaria"],
   ["domiciliazione", "Domiciliazione"],
   ["intestazione", "Intestazione fiduciaria"]
@@ -164,11 +165,20 @@ export function mandatiDi(c) {
   const base = { attivo: false, stato: "", dataFirma: null, aggiornareEntro: null, budget: null, note: "" };
   // Stipendi: ricavo e budget separati, ma stesso mandato firmato della contabilità (stato e date si leggono da lì)
   const firmaDi = m => ({ stato: m.stato, dataFirma: m.dataFirma, aggiornareEntro: m.aggiornareEntro });
+  // Dichiarazione fiscale (DF): mandato proprio per le persone fisiche. Se non ancora impostato, una persona fisica
+  // con il solo mandato "contabilità" (senza contabilità, IVA o stipendi nei servizi) lo ha in realtà per la DF.
+  const pf = c.forma === "Persona fisica", sv = c.servizi || {};
+  const dfDa = (cont, salvata) => {
+    if (salvata) return [cont, { ...base, fatturazione: "", ...salvata }];
+    if (pf && cont.attivo && !(sv.contabilita || sv.iva || sv.stipendi)) return [{ ...cont, attivo: false }, { ...base, fatturazione: "", attivo: true, stato: cont.stato, dataFirma: cont.dataFirma, aggiornareEntro: cont.aggiornareEntro, budget: cont.budget, note: "" }];
+    return [cont, { ...base, fatturazione: "" }];
+  };
   if (c.mandati) {
-    const contabilita = { ...base, budgetOre: null, tariffa: null, fatturazione: "", ...c.mandati.contabilita };
+    const [contabilita, dichiarazione] = dfDa({ ...base, budgetOre: null, tariffa: null, fatturazione: "", ...c.mandati.contabilita }, c.mandati.dichiarazione);
     return {
       contabilita,
       stipendi: { ...base, fatturazione: "", ...c.mandati.stipendi, ...firmaDi(contabilita), inclusoIn: "contabilita" },
+      dichiarazione,
       funzione: { ...base, ...c.mandati.funzione, funzioni: c.mandati.funzione?.funzioni || [] },
       domiciliazione: { ...base, tipo: "", dal: null, ...c.mandati.domiciliazione },
       intestazione: { ...base, tipoTitoli: "", numero: null, valoreNominale: null, percentuale: null, intestatario: "", dal: null, contratto: "", iscrizione: "", ...c.mandati.intestazione }
@@ -177,10 +187,11 @@ export function mandatiDi(c) {
   const m = c.mandato || {}, s = c.servizi || {}, o = c.onorario || {}, f = c.funzione || {};
   const comune = { stato: m.stato || "", dataFirma: m.dataFirma || null, aggiornareEntro: m.aggiornareEntro || null };
   const conTipo = (...t) => t.includes(m.tipo);
-  const contabilita = { ...base, ...comune, attivo: !!(s.contabilita || s.dichiarazione || s.iva || s.stipendi || conTipo("Contabilità e fiscale", "Completo")),
-      budget: o.forfait ?? null, budgetOre: o.budgetOre ?? null, tariffa: o.tariffa ?? null, fatturazione: o.fatturazione || "" };
+  const [contabilita, dichiarazione] = dfDa({ ...base, ...comune, attivo: !!(s.contabilita || s.dichiarazione || s.iva || s.stipendi || conTipo("Contabilità e fiscale", "Completo")),
+      budget: o.forfait ?? null, budgetOre: o.budgetOre ?? null, tariffa: o.tariffa ?? null, fatturazione: o.fatturazione || "" }, null);
   return {
     contabilita,
+    dichiarazione,
     stipendi: { ...base, fatturazione: "", ...firmaDi(contabilita), inclusoIn: "contabilita" },
     funzione: { ...base, ...(conTipo("Amministrazione fiduciaria", "Completo") ? comune : { aggiornareEntro: m.aggiornareEntro || null }),
       attivo: !!(f.tipo || conTipo("Amministrazione fiduciaria", "Completo")),
@@ -581,7 +592,7 @@ export const documentiDF = (c) => DOCUMENTI_DF.map(([k]) => k).filter(k => c.df?
 export const FREQ_FATTURAZIONE = ["Mensile", "Bimestrale", "Trimestrale", "Semestrale", "Annuale"];
 const N_FREQ = { Mensile: 12, Bimestrale: 6, Trimestrale: 4, Semestrale: 2, Annuale: 1 };
 /** Frequenza di fatturazione di un mandato (contabilità: trimestrale se non indicata; gli altri: annuale). */
-export const freqMandato = (k, m) => m.fatturazione || (k === "contabilita" || k === "stipendi" ? "Trimestrale" : "Annuale");
+export const freqMandato = (k, m) => k === "dichiarazione" ? "Annuale" : m.fatturazione || (k === "contabilita" || k === "stipendi" ? "Trimestrale" : "Annuale");
 /** Periodi di fatturazione di un anno: [{periodo, da, a, etichetta, quota}] */
 export function periodiFatturazione(freq, anno) {
   const n = N_FREQ[freq] || 1, mesi = 12 / n, out = [];
@@ -703,7 +714,7 @@ export function fineDelPeriodo(per) {
   return ultimo(y, +r);
 }
 /** Scadenze che devono essere chiuse per fatturare un periodo di un mandato: contabilità e IVA per la contabilità, stipendi mensili per gli stipendi. */
-const LAVORI_MANDATO = { contabilita: ["contabilita", "iva"], stipendi: ["stipendi"] };
+const LAVORI_MANDATO = { contabilita: ["contabilita", "iva"], stipendi: ["stipendi"], dichiarazione: ["dichiarazione"] };
 export function lavoriDelPeriodo(k, p, scadenzeCli) {
   const tipi = LAVORI_MANDATO[k]; if (!tipi) return [];
   return scadenzeCli.filter(o => tipi.includes(o.servizio)).filter(o => { const f = fineDelPeriodo(o.periodo); return f >= p.da && f <= p.a; })

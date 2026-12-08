@@ -285,7 +285,7 @@ export async function vistaRegistro(el) {
     if (!cli) { box.innerHTML = '<span class="tenue">Scegli prima il cliente</span>'; form.scelta.value = ""; aggiornaInvia(); return; }
     const mm = mandatiDi(cli);
     const att = TIPI_MANDATO.filter(([k]) => mm[k].attivo && k !== "stipendi").map(([k]) => k);
-    mandatoPrinc = att.includes("contabilita") ? "contabilita" : att[0] || null;
+    mandatoPrinc = cli.forma === "Persona fisica" && mm.dichiarazione.attivo ? "dichiarazione" : att.includes("contabilita") ? "contabilita" : att[0] || null;
     // Solo tre scelte: compreso nel mandato, consulenza extra, ore interne non fatturabili.
     // (una vecchia registrazione su una pratica, in modifica, resta visibile)
     // pratiche aperte del cliente: ore separate, da fatturare a parte con la pratica

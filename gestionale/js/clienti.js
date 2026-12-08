@@ -421,11 +421,12 @@ function schedaMandati(p, c, ricarica, kyc) {
       ${campo(`mandati.${k}.dataFirma`, "Data firma", mm[k].dataFirma, "date")}
       ${campo(`mandati.${k}.aggiornareEntro`, "Aggiornare entro", mm[k].aggiornareEntro, "date")}`}
       ${admin ? campo(`mandati.${k}.budget`, "Onorario annuo CHF (prezzo del mandato)", mm[k].budget, "number") + (senzaOre(k) ? `<div class="tenue" style="font-size:13px;align-self:center">Compenso fisso, senza ore previste. Le ore lavorate si fatturano come extra.</div>` : `<div class="ore-prev" data-k="${k}"></div>`) : ""}
-      ${k !== "contabilita" ? campo(`mandati.${k}.fatturazione`, "Fatturazione", mm[k].fatturazione || freqMandato(k, {}), "select", FREQ_FATTURAZIONE) : ""}`;
+      ${k !== "contabilita" && k !== "dichiarazione" ? campo(`mandati.${k}.fatturazione`, "Fatturazione", mm[k].fatturazione || freqMandato(k, {}), "select", FREQ_FATTURAZIONE) : ""}`;
   const specifici = {
     contabilita: `${admin ? campo("mandati.contabilita.tariffa", "Tariffa concordata con il cliente CHF/h (vuoto = tariffa di chi lavora)", mm.contabilita.tariffa, "number") : ""}
       ${campo("mandati.contabilita.fatturazione", "Fatturazione", mm.contabilita.fatturazione || "Trimestrale", "select", FREQ_FATTURAZIONE)}`,
     funzione: "",
+    dichiarazione: `<p class="tenue largo" style="margin:0 0 6px;font-size:13px">Dichiarazione fiscale (DF) della persona fisica, con il suo onorario. Si fattura una volta all'anno, quando la dichiarazione è segnata Fatto nello Scadenziario.</p>`,
     stipendi: `<p class="tenue largo" style="margin:0 0 6px;font-size:13px">Stesso mandato firmato della contabilità (stato e date si aggiornano lì). Qui solo l'onorario degli stipendi, tenuto separato nei ricavi e nel budget. Le ore segnate con "Stipendi" vanno qui.</p>`,
     domiciliazione: `${campo("mandati.domiciliazione.tipo", "Tipo", mm.domiciliazione.tipo, "select", TIPI_DOMICILIO)}${campo("mandati.domiciliazione.dal", "Dal", mm.domiciliazione.dal, "date")}`,
     intestazione: `${campo("mandati.intestazione.tipoTitoli", "Titoli intestati", mm.intestazione.tipoTitoli, "select", TIPI_TITOLI)}
@@ -441,7 +442,7 @@ function schedaMandati(p, c, ricarica, kyc) {
   const funzioni = mm.funzione.funzioni.length ? mm.funzione.funzioni : [{}];
   p.innerHTML = `<form class="pannello"><fieldset ${admin ? "" : "disabled"} style="border:0;padding:0;margin:0">
     <p class="tenue" style="margin:0 0 14px">Ogni mandato ha il suo stato, le sue date e il suo budget. Attiva solo quelli che lo studio svolge per questo cliente.</p>
-    <div class="mandati">${TIPI_MANDATO.map(([k, n]) => {
+    <div class="mandati">${TIPI_MANDATO.filter(([k]) => k !== "dichiarazione" || c.forma === "Persona fisica" || mm[k].attivo).map(([k, n]) => {
       const st = statoMandato(mm[k]);
       return `<section class="mandato${mm[k].attivo ? "" : " spento"}" data-k="${k}">
         <div class="testa"><label class="interruttore"><input type="checkbox" name="mandati.${k}.attivo"${mm[k].attivo ? " checked" : ""}> <strong>${e(n)}</strong></label>

@@ -214,7 +214,7 @@ console.log("Test compiti superati");
   const d = R.scadenzeCliente(pf, 2026).find(o => o.servizio === "dichiarazione" && o.periodo === "2025");
   ok([d.scadenza, d.proroghe, d.annuale], ["2026-04-30", ["2026-09-30", "2026-12-31"], true], "DF persona fisica 2025: 30.04.2026, proroghe 30.09 e 31.12");
   ok(R.scadenzeCliente({ ...pf, forma: "SA" }, 2026).find(o => o.servizio === "dichiarazione").scadenza, "2026-06-30", "DF società resta al 30.06");
-  ok(R.campiMancanti(pf, 0, null), ["Responsabile", "Indirizzo", "Stato mandato Contabilità e Tax", "Data di nascita", "Stato civile", "Comune di domicilio fiscale"], "dati mancanti persona fisica");
+  ok(R.campiMancanti(pf, 0, null), ["Responsabile", "Indirizzo", "Stato mandato Dichiarazione fiscale", "Data di nascita", "Stato civile", "Comune di domicilio fiscale"], "dati mancanti persona fisica");
   ok(R.campiMancanti({ ...pf, df: {} }, 0, null).includes("Documenti per la dichiarazione"), true, "documenti DF da scegliere");
   ok(R.urgenzaScadenza({ data: "2026-04-30", annuale: true, stato: "Da fare" }, new Date(2026, 3, 1)), "preavviso", "preavviso dal 31.03");
 }
@@ -242,7 +242,7 @@ console.log("Test compiti superati");
   const ok = (a, b, n) => { const x = JSON.stringify(a), y = JSON.stringify(b); if (x !== y) { console.error("FALLITO", n, x, "≠", y); process.exitCode = 1; } else console.log("ok", n); };
   const c = { codice: "C009", forma: "SA", idi: "x", responsabile: "x", indirizzo: "x", npa: "x", localita: "x", chiusuraEsercizio: "31.12", servizi: { contabilita: true },
     mandati: { intestazione: { attivo: true, stato: "Firmato aggiornato", tipoTitoli: "Azioni", numero: 100 } } };
-  ok(R.TIPI_MANDATO.map(([k]) => k), ["contabilita", "stipendi", "funzione", "domiciliazione", "intestazione"], "cinque mandati (stipendi separato)");
+  ok(R.TIPI_MANDATO.map(([k]) => k), ["contabilita", "stipendi", "dichiarazione", "funzione", "domiciliazione", "intestazione"], "sei mandati (stipendi e dichiarazione fiscale separati)");
   ok(R.campiMancanti(c, 1, null), ["Contratto fiduciario"], "manca il contratto fiduciario firmato");
   ok(R.mandatiDi({ servizi: {} }).intestazione.attivo, false, "dati vecchi: intestazione non attiva");
   ok(R.budgetTotale(R.mandatiDi({ mandati: { intestazione: { attivo: true, budget: 1500 }, contabilita: { attivo: true, budget: 2200 } } })), 3700, "budget con intestazione");
@@ -377,4 +377,17 @@ console.log("Test compiti superati");
   const { siglaNazione, NAZIONI } = await import("../js/regole.js");
   tst("sigla CH predefinita", siglaNazione() === "CH" && siglaNazione("Italia") === "IT" && siglaNazione("Regno Unito") === "GB");
   tst("tutte le nazioni hanno la sigla", NAZIONI.filter(n => n !== "Altra nazione").every(n => siglaNazione(n).length === 2));
+}
+{
+  const tst = (n, v) => { if (!v) { console.error("FALLITO", n); process.exitCode = 1; } else console.log("ok", n); };
+  const { mandatiDi, prontoDaFatturare, freqMandato } = await import("../js/regole.js");
+  const pf = { forma: "Persona fisica", servizi: { dichiarazione: true }, mandati: { contabilita: { attivo: true, budget: 450, stato: "Firmato aggiornato" } } };
+  const m = mandatiDi(pf);
+  tst("persona fisica: l'importo passa sulla DF", m.dichiarazione.attivo && m.dichiarazione.budget === 450 && !m.contabilita.attivo);
+  const soc = { forma: "SA", servizi: { contabilita: true, dichiarazione: true }, mandati: { contabilita: { attivo: true, budget: 2600 } } };
+  tst("società: la DF resta nella contabilità", mandatiDi(soc).contabilita.attivo && !mandatiDi(soc).dichiarazione.attivo);
+  tst("DF annuale", freqMandato("dichiarazione", {}) === "Annuale");
+  const p = { da: "2025-01-01", a: "2025-12-31" };
+  tst("DF 2025 pronta quando depositata", prontoDaFatturare("dichiarazione", p, [{ servizio: "dichiarazione", periodo: "2025", stato: "Fatto", data: "2026-12-31", salvato: true }], "2026-12-08").pronto
+    && !prontoDaFatturare("dichiarazione", p, [{ servizio: "dichiarazione", periodo: "2025", stato: "Da fare", data: "2026-12-31" }], "2026-12-08").pronto);
 }

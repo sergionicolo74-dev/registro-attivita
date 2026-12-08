@@ -10,10 +10,14 @@ let filtro = "";
 export function mandatoDiRegistrazione(r, mm) {
   if (r.praticaId || r.mandato === "pratica") return "pratica"; // pratiche amministrative: fuori dai mandati
   if (r.attivita === "stipendi" && mm.stipendi?.attivo) return "stipendi"; // stipendi: ricavo separato se il cliente ha il mandato stipendi
+  if (r.attivita === "dichiarazione" && mm.dichiarazione?.attivo) return "dichiarazione";
+  // persona fisica: le vecchie ore "nel mandato contabilità" sono della dichiarazione fiscale
+  if (r.mandato === "contabilita" && !mm.contabilita.attivo && mm.dichiarazione?.attivo) return "dichiarazione";
   if (r.mandato) return r.mandato;
   const att = TIPI_MANDATO.filter(([k]) => mm[k].attivo).map(([k]) => k);
   if (att.length === 1) return att[0];
   if (mm.contabilita.attivo) return "contabilita";
+  if (mm.dichiarazione?.attivo) return "dichiarazione";
   return "nonAttribuito";
 }
 

@@ -130,7 +130,10 @@ export async function vistaClienti(el) {
   });
   // CSV nel formato del programma delle cartelle: codice;nome;varianti del nome (separate da |);npa — UTF-8 senza BOM
   el.querySelector("#esporta-csv")?.addEventListener("click", () => {
-    const pulito = v => String(v || "").replace(/[;|\r\n]+/g, " ").replace(/\s+/g, " ").trim();
+    // senza accenti e lettere speciali (Nicolò → Nicolo, Zürich → Zurich, Straße → Strasse), per i nomi delle cartelle
+    const LETTERE = { ß: "ss", æ: "ae", Æ: "AE", œ: "oe", Œ: "OE", ø: "o", Ø: "O", đ: "d", Đ: "D", ł: "l", Ł: "L", "’": "'", "‘": "'", "“": '"', "”": '"', "–": "-", "—": "-" };
+    const pulito = v => String(v || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[ßæÆœŒøØđĐłŁ’‘“”–—]/g, ch => LETTERE[ch])
+      .replace(/[;|\r\n]+/g, " ").replace(/\s+/g, " ").trim();
     const righe = clienti.filter(c => !clienteSpeciale(c) && c.stato !== "Cessato").sort((a, b) => (a.codice || "").localeCompare(b.codice || "")).map(c => {
       const nome = pulito(c.ragioneSociale);
       const varianti = [...new Set([...(c.aliasNomi || []), c.nomePrecedente].map(pulito).filter(v => v && v.toLowerCase() !== nome.toLowerCase()))];

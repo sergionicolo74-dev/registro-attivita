@@ -64,7 +64,7 @@ Regole fisse: dati KYC e fiduciante solo amministratori; numero dei documenti d'
 
 ## 6. Scambio dati con altri programmi
 
-**Elenco clienti (per cartelle e anagrafiche contabili):** Clienti → "⬇ Excel" o "⬇ CSV". Contiene i clienti attivi e sospesi (società e persone fisiche), senza cessati né S000.
+**Elenco clienti (per cartelle e anagrafiche contabili):** Clienti → "⬇ Excel" o "⬇ CSV". Excel: clienti attivi e sospesi, senza cessati né S000. CSV: solo i clienti attivi, senza righe vuote o di totale in fondo.
 
 Excel (`Clienti_gg.mm.aaaa.xlsx`): colonne Codice, Ragione sociale, IDI.
 
@@ -75,8 +75,8 @@ CSV (`clienti.csv`, per il programma che crea le cartelle; va sul server accanto
 | codice | codice cliente | C001 |
 | nome | ragione sociale, o cognome e nome | Esempio Uno SA |
 | varianti | altri nomi con cui il cliente compare (nomi precedenti, varianti), separati da \| ; vuoto se nessuno | Esempio 1 SA\|Esempio Uno AG |
-| npa | NPA della sede o del domicilio; vuoto se manca | 6900 |
-| nazione | sigla ISO della nazione (CH, IT, DE, FR, AT, LI…); CH se non indicata | CH |
+| npa | solo cifre: 4 per CH e LI, 5 per IT, DE e FR; vuoto se manca l'indirizzo | 6900 |
+| paese | sigla di 2 lettere (CH, LI, IT, DE, FR…); CH se la nazione non è indicata; vuoto se l'NPA è vuoto | CH |
 
 Nomi e varianti sono senza accenti né lettere speciali (Nicolò → Nicolo, Zürich → Zurich). Le varianti vengono dai nomi precedenti salvati nella scheda (importazione o cambio di ragione sociale). Il file modello è "Modello elenco clienti (CSV)" in questo progetto.
 

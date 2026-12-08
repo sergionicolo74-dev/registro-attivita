@@ -1,5 +1,5 @@
-codice;nome;varianti;npa;nazione
+codice;nome;varianti;npa;paese
 C001;Esempio Uno SA;Esempio 1 SA|Esempio Uno AG;6900;CH
 C002;Rossi Costruzioni SA;Rossi Costruzioni Sagl;6900;CH
 C003;Bianchi Immobiliare Sagl;;22100;IT
-C004;Fittizia Holding AG;Fittizia Holding SA|Fittizia Holding Ltd;;CH
+C004;Fittizia Holding AG;Fittizia Holding SA|Fittizia Holding Ltd;;

@@ -45,6 +45,13 @@ export async function vistaDashboard(el) {
     ["contabilita", "Contabilità", o => o.servizio === "contabilita"], ["stipendi", "Stipendi", o => o.servizio === "stipendi"],
     ["avs", "AVS, IF, LPP", o => ["avsLainfIpg", "ifTrimestrale", "ifAnnuale", "lpp"].includes(o.servizio)],
     ["assemblea", "Verbali e revisioni", o => ["assemblea", "revisione"].includes(o.servizio)], ["kyc", "Revisioni KYC", o => o.servizio === "kyc"]];
+  // avanzamento dell'anno: lavori con scadenza nell'anno e periodo già finito, fatti o ancora aperti
+  const dovuti = uniche.filter(o => (admin0 || o.respUid === u.uid) && (fineDelPeriodo(o.periodo) || o.data) < oggi && (o.data >= `${anno}-01-01` || !chiusa(o)));
+  const fattoO = o => chiusa(o) || (o.data < INIZIO_SCADENZIARIO && !o.salvato);
+  const AV = [["Contabilità", o => o.servizio === "contabilita"], ["IVA", o => o.servizio === "iva" || o.servizio === "ivaRiconciliazione"], ["Stipendi", o => o.servizio === "stipendi"],
+    ["DF", o => o.servizio === "dichiarazione"], ["Altri", o => !["contabilita", "iva", "ivaRiconciliazione", "stipendi", "dichiarazione"].includes(o.servizio)]]
+    .map(([n, f]) => { const l = dovuti.filter(f); return { n, tot: l.length, fatti: l.filter(fattoO).length }; }).filter(x => x.tot);
+  const totAv = AV.reduce((s, x) => s + x.tot, 0), fattiAv = AV.reduce((s, x) => s + x.fatti, 0), percAv = totAv ? Math.round(fattiAv / totAv * 100) : 100;
   const lavori = VOCI.map(([k, n, f]) => { const l = aperti.filter(f); return { k, n, tot: l.length, scad: l.filter(o => o.data < oggi).length }; }).filter(x => x.tot);
   // --- grafico dei giorni della settimana: ore fatturabili e non fatturabili ---
   const giorni = [...Array(7)].map((_, i) => aggiungiGiorni(lun, i)).filter((d, i) => i < 5 || reg.some(r => r.autoreUid === u.uid && r.data === d) || pres.some(p => p.data === d && p.minuti));
@@ -82,9 +89,17 @@ export async function vistaDashboard(el) {
   el.innerHTML = `
   <div class="testata"><div><h1>Buongiorno ${e(u.nome || "")}</h1><div class="tenue">${e(fmtData(oggi))} · settimana ${e(fmtData(lun))}–${e(fmtData(dom))}</div></div>
     <div class="barra"><a class="btn primario" href="#/registro">+ Registra ore</a><a class="btn" href="#/presenze">Presenze</a></div></div>
-  ${notifiche.length ? `<section class="pannello home-not"><div class="testa-d"><h2>Notifiche <span class="conta-n">${notifiche.length}</span></h2></div>
-    <ul>${notifiche.slice(0, 8).map(n => `<li class="${n.cl}"><span class="ic" aria-hidden="true">${n.ic}</span><span class="tx">${e(n.testo)}</span><a class="btn piccolo" href="${n.link}">${e(n.azione)}</a></li>`).join("")}</ul>
-    ${notifiche.length > 8 ? `<p class="tenue" style="font-size:12px;margin:4px 0 0">e altre ${notifiche.length - 8}</p>` : ""}</section>` : ""}
+  <div class="home-alto">
+  <section class="pannello home-not"><div class="testa-d"><h2>Notifiche${notifiche.length ? ` <span class="conta-n">${notifiche.length}</span>` : ""}</h2></div>
+    ${notifiche.length ? `<ul>${notifiche.slice(0, 6).map(n => `<li class="${n.cl}"><span class="ic" aria-hidden="true">${n.ic}</span><span class="tx" title="${e(n.testo)}">${e(n.testo)}</span><a class="link-btn" href="${n.link}">${e(n.azione)} →</a></li>`).join("")}</ul>
+      ${notifiche.length > 6 ? `<p class="tenue" style="font-size:12px;margin:4px 0 0">e altre ${notifiche.length - 6} · <a href="#/compiti">Compiti</a></p>` : ""}` : `<p class="tenue" style="margin:0">${stato("ok", "Nessuna notifica")}</p>`}</section>
+  <section class="pannello home-av"><div class="testa-d"><h2>Avanzamento lavori ${anno}</h2><a class="link-btn" href="#/scadenziario">Scadenziario →</a></div>
+    <div class="av-corpo">
+      <div class="av-anello" style="--p:${percAv}" role="img" aria-label="${percAv}% dei lavori dovuti completati"><strong>${percAv}%</strong><span>fatto</span></div>
+      <div class="av-barre">${AV.map(x => `<div class="av-r"><span class="av-n">${e(x.n)}</span><span class="av-b"><i style="width:${Math.round(x.fatti / x.tot * 100)}%"></i></span><span class="av-c">${x.fatti}/${x.tot}</span></div>`).join("")}
+        <div class="tenue" style="font-size:12px;margin-top:6px">${fattiAv} fatti su ${totAv} dovuti · ${totAv - fattiAv ? `<strong class="neg">${totAv - fattiAv} da completare</strong>` : "tutto in ordine"}</div></div>
+    </div></section>
+  </div>
   <div class="home-griglia">
     <section class="pannello home-sett"><div class="testa-d"><h2>${admin0 ? "Lavori aperti nello studio" : "I miei lavori aperti"}</h2><a class="link-btn" href="#/scadenziario">Scadenziario →</a></div>
       ${lavori.length ? `<table class="tabella home-lav"><thead><tr><th>Periodo finito, non ancora fatto</th><th class="num">Aperti</th><th class="num">di cui scaduti</th></tr></thead><tbody>

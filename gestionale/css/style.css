@@ -751,10 +751,20 @@ th.fest span { font-weight: 700; }
 .cal-g.fest .cal-n span { color: #A32D2D; font-weight: 600; }
 .mini-d.fest { background: #F7C9C3; color: #791F1F; font-weight: 700; border-radius: 3px; }
 .pv.fest-l { background: #FBE9E7; color: #A32D2D; border: 1px solid #F09595; }
-/* Dashboard: notifiche */
-.home-not { margin-bottom: 14px; }
+/* Dashboard: notifiche compatte e avanzamento */
+.home-alto { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr); gap: 14px; margin-bottom: 14px; }
+@media (max-width: 900px) { .home-alto { grid-template-columns: minmax(0, 1fr); } }
 .home-not .conta-n { font-size: 12px; background: var(--rosso); color: #fff; border-radius: 999px; padding: 0 8px; margin-left: 6px; vertical-align: 2px; }
 .home-not ul { list-style: none; margin: 0; padding: 0; }
-.home-not li { display: flex; align-items: center; gap: 10px; padding: 8px 10px; border-left: 3px solid var(--linea); background: #FAF9F6; margin-bottom: 6px; }
+.home-not li { display: flex; align-items: center; gap: 8px; padding: 4px 8px; border-left: 3px solid var(--linea); margin-bottom: 3px; font-size: 13px; }
 .home-not li.urg { border-left-color: #E0A23B; } .home-not li.info { border-left-color: #3F78B5; }
-.home-not .tx { flex: 1; min-width: 0; font-size: 14px; } .home-not .ic { font-size: 16px; }
+.home-not .tx { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.home-not .ic { font-size: 14px; } .home-not .link-btn { white-space: nowrap; font-size: 12px; }
+.av-corpo { display: flex; gap: 16px; align-items: center; }
+.av-anello { --p: 0; flex: 0 0 104px; height: 104px; border-radius: 50%; display: grid; place-content: center; text-align: center;
+  background: radial-gradient(closest-side, #fff 74%, transparent 75% 100%), conic-gradient(#2E7D4F calc(var(--p) * 1%), #EEECE7 0); }
+.av-anello strong { font-size: 22px; line-height: 1; } .av-anello span { font-size: 11px; color: var(--tenue); }
+.av-barre { flex: 1; min-width: 0; }
+.av-r { display: grid; grid-template-columns: 76px minmax(0, 1fr) 46px; gap: 8px; align-items: center; font-size: 12px; margin-bottom: 4px; }
+.av-b { height: 8px; background: #EEECE7; border-radius: 4px; overflow: hidden; } .av-b i { display: block; height: 100%; background: #2E7D4F; }
+.av-c { text-align: right; color: var(--tenue); }

@@ -751,3 +751,10 @@ th.fest span { font-weight: 700; }
 .cal-g.fest .cal-n span { color: #A32D2D; font-weight: 600; }
 .mini-d.fest { background: #F7C9C3; color: #791F1F; font-weight: 700; border-radius: 3px; }
 .pv.fest-l { background: #FBE9E7; color: #A32D2D; border: 1px solid #F09595; }
+/* Dashboard: notifiche */
+.home-not { margin-bottom: 14px; }
+.home-not .conta-n { font-size: 12px; background: var(--rosso); color: #fff; border-radius: 999px; padding: 0 8px; margin-left: 6px; vertical-align: 2px; }
+.home-not ul { list-style: none; margin: 0; padding: 0; }
+.home-not li { display: flex; align-items: center; gap: 10px; padding: 8px 10px; border-left: 3px solid var(--linea); background: #FAF9F6; margin-bottom: 6px; }
+.home-not li.urg { border-left-color: #E0A23B; } .home-not li.info { border-left-color: #3F78B5; }
+.home-not .tx { flex: 1; min-width: 0; font-size: 14px; } .home-not .ic { font-size: 16px; }

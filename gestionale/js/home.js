@@ -17,9 +17,9 @@ export async function vistaDashboard(el) {
   const u = D.utenteCorrente(), oggi = oggiISO(), lun = lunedi(oggi), dom = aggiungiGiorni(lun, 6), ieri = aggiungiGiorni(oggi, -1);
   el.innerHTML = `<div class="testata"><div><h1>Buongiorno ${e(u.nome || "")}</h1><div class="tenue">${e(fmtData(oggi))}</div></div></div><div class="pannello vuoto">Carico…</div>`;
   const anno = +oggi.slice(0, 4);
-  const [prof, pres, reg, vac, att, sc] = await Promise.all([D.leggiProfilo(u.uid).catch(() => ({})), D.listaPresenze(u.uid, lun, dom).catch(() => []),
+  const [prof, pres, reg, vac, att, sc, compiti] = await Promise.all([D.leggiProfilo(u.uid).catch(() => ({})), D.listaPresenze(u.uid, lun, dom).catch(() => []),
     D.listaRegistrazioniPeriodo(lun, dom).catch(() => []), D.listaVacanze().catch(() => []), riepilogoAttenzione(),
-    caricaScadenze([anno - 1, anno]).catch(() => ({ tutte: [] }))]);
+    caricaScadenze([anno - 1, anno]).catch(() => ({ tutte: [] })), D.listaCompiti().catch(() => [])]);
   const profilo = prof || {};
   // --- la mia settimana (fino a oggi) ---
   const presMap = conVacanze(Object.fromEntries(pres.map(p => [p.data, p])), vac, u.uid, profilo);
@@ -55,6 +55,23 @@ export async function vistaDashboard(el) {
   const GG = ["lu", "ma", "me", "gi", "ve", "sa", "do"];
   const fest = { ...festiviTicino(+lun.slice(0, 4)), ...festiviTicino(+dom.slice(0, 4)) };
 
+  // --- notifiche: vacanze da approvare (amministratore), richieste di aiuto e deleghe ricevute (tutti) ---
+  const apertoK = k => (k.stato || "Da fare") !== "Fatto";
+  const notifiche = [];
+  if (admin0) {
+    const rich = vac.filter(v => v.stato === "Richiesta").sort((a, b) => a.dal.localeCompare(b.dal));
+    rich.forEach(v => notifiche.push({ ic: "🌴", cl: "urg", testo: `${v.nome || ""} chiede ${String(v.tipo || "vacanza").toLowerCase()} dal ${fmtData(v.dal)} al ${fmtData(v.al)}`, azione: "Approva o rifiuta", link: "#/vacanze" }));
+    const fra14 = aggiungiGiorni(oggi, 14);
+    const prossime = vac.filter(v => v.stato !== "Richiesta" && v.stato !== "Rifiutata" && v.al >= oggi && v.dal <= fra14).sort((a, b) => a.dal.localeCompare(b.dal));
+    if (prossime.length) notifiche.push({ ic: "📅", cl: "info", testo: `Assenze nei prossimi 14 giorni: ${prossime.map(v => `${v.nome || ""} ${fmtData(v.dal).slice(0, 5)}–${fmtData(v.al).slice(0, 5)}`).join(", ")}`, azione: "Calendario", link: "#/vacanze" });
+  } else {
+    vac.filter(v => v.uid === u.uid && v.stato === "Richiesta").forEach(v => notifiche.push({ ic: "🌴", cl: "info", testo: `La tua richiesta di ${String(v.tipo || "vacanza").toLowerCase()} dal ${fmtData(v.dal)} è in attesa di approvazione`, azione: "Vacanze", link: "#/vacanze" }));
+  }
+  compiti.filter(k => apertoK(k) && k.aiuto && k.autoreUid === u.uid && k.assegnatoUid !== u.uid).forEach(k => notifiche.push({ ic: "🙋", cl: "urg",
+    testo: `${k.assegnatoNome || "Un collega"} chiede aiuto su "${k.titolo}"${k.praticaTitolo ? ` (pratica ${k.praticaTitolo})` : ""}${k.aiutoTesto ? `: ${k.aiutoTesto}` : ""}`, azione: "Rispondi", link: `#/compiti/${encodeURIComponent(k.id)}` }));
+  compiti.filter(k => apertoK(k) && (k.stato || "Da fare") === "Da fare" && k.assegnatoUid === u.uid && k.autoreUid && k.autoreUid !== u.uid).forEach(k => notifiche.push({ ic: "📨", cl: "",
+    testo: `${k.autoreNome || "Un collega"} ti ha delegato "${k.titolo}"${k.scadenza ? ` · entro ${fmtData(k.scadenza)}` : ""}${k.praticaTitolo ? ` · pratica ${k.praticaTitolo}` : ""}`, azione: "Prendi in carico", link: `#/compiti/${encodeURIComponent(k.id)}` }));
+
   // --- i miei prossimi impegni (dal riepilogo Attenzione) ---
   const LIV = ["scaduto", "urgente", "info"];
   const impegni = (att?.mie || []).slice(0, 6);
@@ -65,6 +82,9 @@ export async function vistaDashboard(el) {
   el.innerHTML = `
   <div class="testata"><div><h1>Buongiorno ${e(u.nome || "")}</h1><div class="tenue">${e(fmtData(oggi))} · settimana ${e(fmtData(lun))}–${e(fmtData(dom))}</div></div>
     <div class="barra"><a class="btn primario" href="#/registro">+ Registra ore</a><a class="btn" href="#/presenze">Presenze</a></div></div>
+  ${notifiche.length ? `<section class="pannello home-not"><div class="testa-d"><h2>Notifiche <span class="conta-n">${notifiche.length}</span></h2></div>
+    <ul>${notifiche.slice(0, 8).map(n => `<li class="${n.cl}"><span class="ic" aria-hidden="true">${n.ic}</span><span class="tx">${e(n.testo)}</span><a class="btn piccolo" href="${n.link}">${e(n.azione)}</a></li>`).join("")}</ul>
+    ${notifiche.length > 8 ? `<p class="tenue" style="font-size:12px;margin:4px 0 0">e altre ${notifiche.length - 8}</p>` : ""}</section>` : ""}
   <div class="home-griglia">
     <section class="pannello home-sett"><div class="testa-d"><h2>${admin0 ? "Lavori aperti nello studio" : "I miei lavori aperti"}</h2><a class="link-btn" href="#/scadenziario">Scadenziario →</a></div>
       ${lavori.length ? `<table class="tabella home-lav"><thead><tr><th>Periodo finito, non ancora fatto</th><th class="num">Aperti</th><th class="num">di cui scaduti</th></tr></thead><tbody>

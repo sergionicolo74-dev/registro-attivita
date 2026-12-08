@@ -226,7 +226,7 @@ function dettaglio(el, d) {
 
   el.innerHTML = `
   <div class="testata"><div><button class="btn piccolo" id="indietro">← Tutti i clienti</button><h1 style="margin-top:8px">${e(c.codice)} · ${e(c.ragioneSociale)}</h1>
-    <div class="tenue">Tariffa ${fmtNum(Number(d.mmDi[c.id].contabilita.tariffa) || 150)} CHF/h · IVA ${iva ? `${iva}%` : "esente (cliente all'estero)"}</div></div>
+    <div class="tenue">Tariffa ${fmtNum(Number(d.mmDi[c.id].contabilita.tariffa) || 150)} CHF/h · IVA ${iva ? `${iva}%` : "esente (cliente all'estero)"}${iva && c.nazione && c.nazione !== "Svizzera" ? ` ${stato("urgente", `Cliente in ${c.nazione}: verifica l'IVA nella scheda`)}` : ""}</div></div>
     <div class="barra">${bozza ? `<button class="btn" id="apri-bozza">📄 Apri la bozza</button>` : ""}<button class="btn primario" id="crea-bozza">${bozza ? "Rifai la bozza" : "Crea bozza di fattura"}</button></div></div>
   <p class="tenue" style="font-size:13px;margin:0 0 10px">I minuti inseriti dai collaboratori non cambiano. In <strong>Da fatturare</strong> scrivi quanti minuti vanno in fattura: la differenza diventa tempo non fatturato. Con <strong>Tipo</strong> sposti una riga (es. da Extra a Nel mandato o Non fatturabile). Si salva da solo.</p>
   <section class="pannello sez-f"><div class="testa-d"><h2>Onorari, acconti, pratiche concluse e spese</h2><span class="tenue" style="font-size:13px">Il periodo di ogni onorario segue la fatturazione del mandato in anagrafica</span></div>
@@ -424,7 +424,7 @@ function stampaBozza(c, b) {
   .n{text-align:right;white-space:nowrap}tfoot td{font-weight:bold}.tot td{border-top:2px solid #1A1A18;font-size:13px}.mitt{font-weight:bold;font-size:14px}.dest{margin-top:28px;line-height:1.5}
   .bozza{color:#B42318;font-weight:bold;letter-spacing:.05em}tr.cat td{font-weight:bold;padding-top:14px;border-bottom:1px solid #1A1A18}.det{font-size:11px;color:#444;margin-top:3px}tr.sub td{font-style:italic;color:#444}.salto{page-break-before:always}</style></head><body>
   <div class="mitt">Conta Plus Fiduciaria SA</div>
-  <div class="dest">${e(c.ragioneSociale)}<br>${e(c.indirizzo || "")}<br>${e([c.npa, c.localita].filter(Boolean).join(" "))}</div>
+  <div class="dest">${e(c.ragioneSociale)}<br>${e(c.indirizzo || "")}<br>${e([c.npa, c.localita].filter(Boolean).join(" "))}${c.nazione && c.nazione !== "Svizzera" ? `<br>${e(c.nazione.toUpperCase())}` : ""}</div>
   <h1>Fattura ${b.stato === "Emessa" ? e(b.numero || "") : '<span class="bozza">BOZZA</span>'}</h1><div>Data: ${e(fmtData(b.fatturataIl || (b.creataIl || "").slice(0, 10)))} · Cliente ${e(c.codice)}</div>${b.periodo ? `<div>Periodo: ${b.periodo.etichetta ? e(b.periodo.etichetta) + " · " : ""}${e(fmtData(b.periodo.da))}–${e(fmtData(b.periodo.a))}</div>` : ""}
   <table><thead><tr><th>Prestazione</th><th class="n">CHF</th></tr></thead><tbody>
   ${perCategoria(b.righe).map(([cat, rr]) => `<tr class="cat"><td colspan="2">${e(NOME_CAT[cat] || "Altro")}</td></tr>

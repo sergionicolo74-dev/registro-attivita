@@ -1,7 +1,7 @@
 // Modulo Clienti: elenco e scheda cliente a schede.
 import * as D from "./data.js";
 import { e, avviso, stato, statoData, campo, leggiForm, dataNonValida } from "./ui.js";
-import { fmtData, fmtOre, fmtNum, normNome, statoScadenza, campiMancanti, SERVIZI, RUOLI_PERSONA,
+import { fmtData, fmtOre, fmtNum, normNome, statoScadenza, campiMancanti, SERVIZI, RUOLI_PERSONA, NAZIONI, formatoIndirizzo, erroreCodicePostale,
   TIPI_MANDATO, STATI_MANDATO, RUOLI_FUNZIONE, TIPI_DOMICILIO, mandatiDi, statoMandato, daAggiornare, budgetTotale, urgenzaScadenza, praticaAperta, urgenzaPratica,
   STATI_CIVILI, TASSAZIONE_PF, ATTIVITA_PF, DOCUMENTI_DF, TIPI_TITOLI, ISCRIZIONE_TITOLI, FREQ_FATTURAZIONE, freqMandato, senzaOre, OPZIONI_IVA, TARIFFA_BASE, minutiPrevisti, fmtDurata, clienteSpeciale, oggiISO } from "./regole.js";
 import { caricaSheetJS } from "./importa.js";
@@ -293,6 +293,23 @@ function cassettoPersona(x, k, ricarica, pf = [], tuttiClienti = []) {
 }
 
 // ---------- Dati e mandato ----------
+// Indirizzo con nazione (Svizzera se non indicata): NPA/Cantone o CAP/Provincia secondo la nazione
+function campiIndirizzo(c) {
+  const naz = c.nazione || "Svizzera", f = formatoIndirizzo(naz);
+  return `${campo("nazione", "Nazione", naz, "select", NAZIONI)}${campo("indirizzo", "Indirizzo", c.indirizzo)}${campo("npa", f.npa, c.npa)}${campo("localita", "Località", c.localita)}${campo("cantone", f.regione, c.cantone)}`;
+}
+function collegaNazione(form) {
+  const sel = form.querySelector('[name="nazione"]'); if (!sel) return;
+  const agg = () => { const f = formatoIndirizzo(sel.value); const l1 = form.querySelector('label[for="f_npa"]'), l2 = form.querySelector('label[for="f_cantone"]'); if (l1) l1.textContent = f.npa; if (l2) l2.textContent = f.regione; };
+  sel.addEventListener("change", agg); agg();
+}
+/** Controllo del codice postale prima di salvare: true = fermati. */
+function bloccaIndirizzo(form) {
+  const err = erroreCodicePostale(form.querySelector('[name="nazione"]')?.value, form.querySelector('[name="npa"]')?.value);
+  if (err) { avviso(err); form.querySelector('[name="npa"]').focus(); return true; }
+  return false;
+}
+
 function schedaDati(p, c, kyc, ricarica) {
   if (c.forma === "Persona fisica") return schedaDatiPF(p, c, kyc, ricarica);
   const admin = D.isAdmin();
@@ -303,7 +320,7 @@ function schedaDati(p, c, kyc, ricarica) {
       ${campo("forma", "Forma giuridica", c.forma, "select", FORME)}${campo("idi", "IDI", c.idi)}
       ${campo("responsabile", "Responsabile interno", c.responsabile)}${campo("sostituto", "Sostituto", c.sostituto)}
       ${campo("stato", "Stato", c.stato, "select", ["Attivo", "Sospeso", "Cessato"])}${campo("chiusuraEsercizio", "Chiusura esercizio (gg.mm)", c.chiusuraEsercizio)}
-      ${campo("indirizzo", "Indirizzo", c.indirizzo)}${campo("npa", "NPA", c.npa)}${campo("localita", "Località", c.localita)}${campo("cantone", "Cantone", c.cantone)}
+      ${campiIndirizzo(c)}
       ${campo("emailGenerale", "Email generale", c.emailGenerale, "email")}${campo("lingua", "Lingua corrispondenza", c.lingua, "select", ["Italiano", "Tedesco", "Francese", "Inglese"])}
     </div>
     <div class="sezione"><h3>Archivio e fatturazione</h3><div class="griglia">
@@ -316,10 +333,11 @@ function schedaDati(p, c, kyc, ricarica) {
       ${campo("kyc.ultimaVerifica", "Ultima verifica", kyc?.ultimaVerifica, "date")}${campo("kyc.prossimaRevisione", "Prossima revisione", kyc?.prossimaRevisione, "date")}
     </div></div><div class="azioni"><button class="btn primario">Salva</button></div>` : `<p class="tenue" style="margin-top:14px">Solo gli amministratori possono modificare questi dati.</p>`}
   </form>`;
+  collegaNazione(p.querySelector("form"));
   if (!admin) return;
   p.querySelector("form").addEventListener("submit", async ev => {
     ev.preventDefault();
-    if (bloccaDate(ev.target)) return;
+    if (bloccaDate(ev.target) || bloccaIndirizzo(ev.target)) return;
     const { kyc: k, ...dati } = leggiForm(ev.target);
     await D.salvaCliente({ ...c, ...dati });
     await D.salvaKycCliente(c.id, k);
@@ -342,7 +360,7 @@ function schedaDatiPF(p, c, kyc, ricarica) {
       ${campo("forma", "Tipo", c.forma, "select", FORME)}${campo("df.nascita", "Data di nascita", df.nascita, "date")}
       ${campo("df.statoCivile", "Stato civile", df.statoCivile, "select", STATI_CIVILI)}${campo("df.attivita", "Attività", df.attivita, "select", ATTIVITA_PF)}
       ${campo("df.tassazione", "Tassazione", df.tassazione, "select", TASSAZIONE_PF)}${campo("df.comune", "Comune di domicilio fiscale", df.comune)}
-      ${campo("indirizzo", "Indirizzo", c.indirizzo)}${campo("npa", "NPA", c.npa)}${campo("localita", "Località", c.localita)}${campo("cantone", "Cantone", c.cantone)}
+      ${campiIndirizzo(c)}
       ${campo("emailGenerale", "Email", c.emailGenerale, "email")}${campo("lingua", "Lingua corrispondenza", c.lingua, "select", ["Italiano", "Tedesco", "Francese", "Inglese"])}
       ${campo("responsabile", "Responsabile interno", c.responsabile)}${campo("stato", "Stato", c.stato, "select", ["Attivo", "Sospeso", "Cessato"])}
     </div>
@@ -363,6 +381,7 @@ function schedaDatiPF(p, c, kyc, ricarica) {
       ${campo("kyc.ultimaVerifica", "Ultima verifica", kyc?.ultimaVerifica, "date")}${campo("kyc.prossimaRevisione", "Prossima revisione", kyc?.prossimaRevisione, "date")}
     </div></div><div class="azioni"><button class="btn primario">Salva</button></div>` : `<p class="tenue" style="margin-top:14px">Solo gli amministratori possono modificare questi dati.</p>`}
   </form>`;
+  collegaNazione(p.querySelector("form"));
   if (!admin) return;
   const form = p.querySelector("form");
   form["df.statoCivile"].addEventListener("change", ev => { p.querySelector("#box-coniuge").hidden = !["Coniugato/a", "Unione domestica registrata"].includes(ev.target.value); });
@@ -371,7 +390,7 @@ function schedaDatiPF(p, c, kyc, ricarica) {
   });
   form.addEventListener("submit", async ev => {
     ev.preventDefault();
-    if (bloccaDate(form)) return;
+    if (bloccaDate(form) || bloccaIndirizzo(form)) return;
     const { kyc: k, df, ...dati } = leggiForm(form);
     df.figli = Object.values(df.figli || {}).filter(f => f.nome);
     if (!["Coniugato/a", "Unione domestica registrata"].includes(df.statoCivile)) df.coniuge = null;

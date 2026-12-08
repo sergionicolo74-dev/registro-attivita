@@ -359,3 +359,16 @@ console.log("Test compiti superati");
   tst("stipendi pronti con i 3 mesi chiusi", prontoDaFatturare("stipendi", p, sc, "2027-01-10").pronto && lavoriDelPeriodo("stipendi", p, sc).length === 3);
   tst("domiciliazione: pronta a periodo finito", prontoDaFatturare("domiciliazione", { da: "2026-01-01", a: "2026-12-31" }, sc, "2027-01-02").pronto && !prontoDaFatturare("domiciliazione", { da: "2026-01-01", a: "2026-12-31" }, sc, "2026-12-08").pronto);
 }
+
+// nazione e codice postale
+{
+  const tst = (n, v) => { if (!v) { console.error("FALLITO", n); process.exitCode = 1; } else console.log("ok", n); };
+  const { formatoIndirizzo, erroreCodicePostale } = await import("../js/regole.js");
+  tst("Svizzera predefinita: NPA", formatoIndirizzo().npa === "NPA" && formatoIndirizzo().regione === "Cantone");
+  tst("Italia: CAP e provincia", formatoIndirizzo("Italia").npa === "CAP" && formatoIndirizzo("Italia").regione === "Provincia (sigla)");
+  tst("NPA 6900 ok", erroreCodicePostale("Svizzera", "6900") === null);
+  tst("CAP 22100 ok", erroreCodicePostale("Italia", "22100") === null && erroreCodicePostale("Italia", "I-22100") === null);
+  tst("CAP a 4 cifre in Italia: errore", !!erroreCodicePostale("Italia", "6900"));
+  tst("NPA a 5 cifre in Svizzera: errore", !!erroreCodicePostale("", "22100"));
+  tst("Stati Uniti: non controllato", erroreCodicePostale("Stati Uniti", "NY 10001") === null);
+}

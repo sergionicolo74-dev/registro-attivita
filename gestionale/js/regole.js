@@ -716,3 +716,24 @@ export function prontoDaFatturare(k, p, scadenzeCli, oggi) {
   const mancano = lavori.filter(o => !chiusa(o));
   return { lavori, mancano, pronto: lavori.length ? !mancano.length : p.a < oggi };
 }
+
+// ---------- Nazione e indirizzo ----------
+export const NAZIONI = ["Svizzera", "Italia", "Germania", "Francia", "Austria", "Liechtenstein", "San Marino", "Principato di Monaco", "Spagna", "Portogallo",
+  "Paesi Bassi", "Belgio", "Lussemburgo", "Regno Unito", "Irlanda", "Stati Uniti", "Altra nazione"];
+/** Nomi dei campi e formato del codice postale secondo la nazione (Svizzera se non indicata). */
+export function formatoIndirizzo(naz) {
+  const n = naz || "Svizzera";
+  if (n === "Svizzera") return { npa: "NPA", regione: "Cantone", cifre: 4 };
+  if (n === "Liechtenstein") return { npa: "NPA", regione: "Comune", cifre: 4 };
+  if (n === "Italia" || n === "San Marino") return { npa: "CAP", regione: "Provincia (sigla)", cifre: 5 };
+  if (["Germania", "Francia", "Spagna", "Principato di Monaco"].includes(n)) return { npa: "Codice postale", regione: "Regione", cifre: 5 };
+  if (["Austria", "Belgio", "Lussemburgo"].includes(n)) return { npa: "Codice postale", regione: "Regione", cifre: 4 };
+  return { npa: "Codice postale", regione: "Regione / Stato", cifre: null };
+}
+/** Errore del codice postale (null se va bene o se vuoto). Le nazioni senza formato fisso non si controllano. */
+export function erroreCodicePostale(naz, npa) {
+  const v = String(npa || "").trim(), f = formatoIndirizzo(naz);
+  if (!v || !f.cifre) return null;
+  const solo = v.replace(/^(CH|IT|I|D|DE|F|FR|A|AT|FL|LI)-/i, "");
+  return new RegExp(`^\\d{${f.cifre}}$`).test(solo) ? null : `${f.npa} per ${naz || "Svizzera"}: ${f.cifre} cifre (es. ${f.cifre === 4 ? "6900" : "22100"})`;
+}

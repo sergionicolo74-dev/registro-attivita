@@ -64,7 +64,7 @@ function clientiDaExcelV3(righe) {
     clienti.push({
       codice, ragioneSociale: rs, nomePrecedente: T(r["Nome precedente"]) || null, forma, idi: T(r["IDI"]), responsabile: T(r["Responsabile interno"]), sostituto: T(r["Sostituto"]),
       stato: T(r["Stato cliente"]) || "Attivo", chiusuraEsercizio: chiusuraDa(r["Chiusura esercizio"]),
-      indirizzo: T(r["Indirizzo"]), npa: T(r["NPA"]), localita: T(r["Località"]), cantone: T(r["Cantone"]),
+      indirizzo: T(r["Indirizzo"]), npa: T(r["NPA"]) || T(r["CAP"]), localita: T(r["Località"]), cantone: T(r["Cantone"]) || T(r["Provincia"]), nazione: T(r["Nazione"]) || null,
       emailGenerale: T(r["Email generale"]), lingua: T(r["Lingua corrispondenza"]),
       iva: { regime: T(r["Regime IVA"]), periodicita: T(r["Periodicità IVA"]) }, contabilitaPeriodicita: T(r["Contabilità registrata"]),
       giornoPaga: N(r["Giorno di paga"]), dipendenti: N(r["N. dipendenti"]), cassaAvs: T(r["Cassa AVS"]), lainf: T(r["Assicuratore LAINF"]), lpp: T(r["Istituto LPP"]),
@@ -101,7 +101,7 @@ export function clientiDaExcel(righe) {
       codice, ragioneSociale: rs, nomePrecedente: T(r["Nome precedente"]) || null, forma: T(r["Forma giuridica"]), idi: T(r["IDI"]),
       responsabile: T(r["Responsabile interno"]), sostituto: T(r["Sostituto"]), stato: T(r["Stato mandato"]) || "Attivo",
       inizioMandato: parseData(r["Inizio mandato"]), chiusuraEsercizio: chiusura,
-      indirizzo: T(r["Indirizzo"]), npa: T(r["NPA"]), localita: T(r["Località"]), cantone: T(r["Cantone"]),
+      indirizzo: T(r["Indirizzo"]), npa: T(r["NPA"]) || T(r["CAP"]), localita: T(r["Località"]), cantone: T(r["Cantone"]) || T(r["Provincia"]), nazione: T(r["Nazione"]) || null,
       emailGenerale: T(r["Email generale"]), lingua: T(r["Lingua corrispondenza"]),
       mandato: { tipo: T(r["Tipo mandato"]), stato: T(r["Stato mandato firmato"]), dataFirma: parseData(r["Data firma mandato"]), aggiornareEntro: parseData(r["Aggiornare entro"]) },
       iva: { regime: T(r["Regime IVA"]), periodicita: T(r["Periodicità IVA"]) },

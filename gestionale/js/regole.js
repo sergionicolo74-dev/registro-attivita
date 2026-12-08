@@ -362,7 +362,7 @@ export function giornoSettimana(iso) {
 /** Minuti dovuti in un giorno secondo il profilo orario (ore settimanali su 5 giorni × percentuale). */
 /** Giorni della settimana in cui la persona lavora (0 = lunedì … 4 = venerdì). Di base tutti e cinque. */
 export function giorniLavoroDi(profilo) {
-  const g = Array.isArray(profilo?.giorniLavoro) ? profilo.giorniLavoro.map(Number).filter(n => n >= 0 && n <= 4) : [];
+  const g = Array.isArray(profilo?.giorniLavoro) ? profilo.giorniLavoro.map(Number).filter(n => n >= 0 && n <= 6) : [];
   return g.length ? [...new Set(g)].sort() : [0, 1, 2, 3, 4];
 }
 /** La persona lavora in questo giorno? (giorno della settimana previsto e non festivo) */
@@ -382,8 +382,8 @@ export function dirittoVacanze(profilo) {
 }
 /** "lu–gi" / "lu, me, ve" */
 export function fmtGiorniLavoro(profilo) {
-  const g = giorniLavoroDi(profilo), N = ["lu", "ma", "me", "gi", "ve"];
-  if (g.length === 5) return "lu–ve";
+  const g = giorniLavoroDi(profilo), N = ["lu", "ma", "me", "gi", "ve", "sa", "do"];
+  if (g.join() === "0,1,2,3,4") return "lu–ve";
   const cont = g.every((x, i) => i === 0 || x === g[i - 1] + 1);
   return cont && g.length > 2 ? `${N[g[0]]}–${N[g[g.length - 1]]}` : g.map(x => N[x]).join(", ");
 }

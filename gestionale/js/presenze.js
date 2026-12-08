@@ -76,6 +76,8 @@ export async function vistaPresenze(el) {
   const entStd = parseOrario(profilo.entrataStandard) ?? 480, pausaStd = profilo.pausaStandard != null && profilo.pausaStandard !== "" ? Number(profilo.pausaStandard) : 60;
   const pinStd = parseOrario(profilo.inizioPausa) ?? 720; // inizio pausa abituale (12:00)
 
+  // sabato e domenica si mostrano solo se la persona lavora in quei giorni o se c'è qualcosa di registrato
+  const visibile = d => giornoSettimana(d) < 5 || giorniLavoroDi(profilo).includes(giornoSettimana(d)) || pres[d]?.minuti != null || !!pres[d]?.assenza || !!regGiorno[d]?.tot;
   const infoGiorno = d => {
     const p = pres[d] || {}, dov = d >= dal ? minutiDovuti(profilo, d) : 0, gs = giornoSettimana(d), f = fest[d];
     const libPers = gs < 5 && !f && !lavoraIl(profilo, d); // giorno libero della persona (tempo parziale)
@@ -97,7 +99,7 @@ export async function vistaPresenze(el) {
     t.reg += g.tot || 0; t.vuoto += Math.max(0, (i.p.minuti || 0) - (g.tot || 0)); return t;
   }, { dov: 0, lav: 0, cred: 0, reg: 0, vuoto: 0, mandato: 0, extra: 0, non: 0 });
   let colonne;
-  if (modo === "settimana") colonne = giorni(da, a).map(d => ({ et: `${GIORNI[giornoSettimana(d)]} ${d.slice(8)}`, ...somma([d]), dovTutto: infoGiorno(d).dov }));
+  if (modo === "settimana") colonne = giorni(da, a).filter(visibile).map(d => ({ et: `${GIORNI[giornoSettimana(d)]} ${d.slice(8)}`, ...somma([d]), dovTutto: infoGiorno(d).dov }));
   else if (modo === "mese") {
     colonne = [];
     for (let l = lunedi(da); l <= a; l = aggiungiGiorni(l, 7)) {
@@ -216,8 +218,8 @@ export async function vistaPresenze(el) {
   function tabellaGiorni() {
     const gg = giorni(da, a);
     let righe = "";
-    if (modo === "settimana") righe = gg.map(rigaGiorno).join("");
-    else { let blocco = []; gg.forEach((d, i) => { righe += rigaGiorno(d); blocco.push(d); if (giornoSettimana(d) === 6 || i === gg.length - 1) { righe += rigaSettimana(blocco); blocco = []; } }); }
+    if (modo === "settimana") righe = gg.filter(visibile).map(rigaGiorno).join("");
+    else { let blocco = []; gg.forEach((d, i) => { if (visibile(d)) righe += rigaGiorno(d); blocco.push(d); if (giornoSettimana(d) === 6 || i === gg.length - 1) { righe += rigaSettimana(blocco); blocco = []; } }); }
     return `<div class="pannello" style="padding:0"><div class="scorri"><table class="tabella presenze"><thead><tr><th>Giorno</th><th class="num">Dovute</th><th>Entrata</th><th>Uscita</th><th>Pausa</th><th class="num">Lavorate</th><th>Assenza</th><th class="num">Registro ore</th><th class="num">In più / in meno</th></tr></thead><tbody>${righe}</tbody></table></div></div>`;
   }
 }
@@ -294,7 +296,7 @@ async function vistaPanoramica(el, utenti) {
       <button class="btn" id="m-succ" aria-label="Mese successivo">▶</button><button class="btn" id="indietro">Torna al singolo</button></div></div>
     <table class="tabella"><thead><tr><th>Collaboratore</th><th class="num">Dovute finora</th><th class="num">Lavorate</th><th class="num">Saldo mese</th><th class="num">Saldo ${anno}</th><th class="num">Vacanze ${anno}</th><th>Da compilare</th></tr></thead>
     <tbody>${righe.map(({ x, rm, ra, saldoAnno, vuoto }) => `<tr class="cliccabile" data-uid="${e(x.id)}" tabindex="0">
-      <td><strong>${e(x.nome || x.id)}</strong>${x.percentuale != null && +x.percentuale !== 100 ? ` <span class="tenue">${e(x.percentuale)}%</span>` : ""}${giorniLavoroDi(x).length < 5 ? ` <span class="tenue">${fmtGiorniLavoro(x)}</span>` : ""}</td>
+      <td><strong>${e(x.nome || x.id)}</strong>${x.percentuale != null && +x.percentuale !== 100 ? ` <span class="tenue">${e(x.percentuale)}%</span>` : ""}${fmtGiorniLavoro(x) !== "lu–ve" ? ` <span class="tenue">${fmtGiorniLavoro(x)}</span>` : ""}</td>
       <td class="num">${vuoto ? "–" : fmtDurata(rm.dovute)}</td><td class="num">${fmtDurata(rm.lavorate + rm.credito)}</td>
       <td class="num"><span class="${rm.saldo < 0 && !vuoto ? "neg" : ""}">${vuoto ? "–" : fmtSaldo(rm.saldo)}</span></td><td class="num"><span class="${saldoAnno < 0 && !vuoto ? "neg" : ""}">${vuoto ? "–" : fmtSaldo(saldoAnno)}</span></td>
       <td class="num">${String(ra.vacanze).replace(".5", "½")}${x.giorniVacanza ? ` / ${String(dirittoVacanze(x)).replace(".5", "½")}` : ""}</td>
@@ -336,11 +338,11 @@ function esportaAnno(nome, profilo, pres, anno, dal) {
 /** Scelta dei giorni di lavoro (lun–ven): usata in Presenze e in Utenti. */
 export function sceltaGiorniLavoro(p) {
   const g = giorniLavoroDi(p);
-  return `<div class="largo"><label>Giorni di lavoro</label><div class="chips giorni-lav">${["Lunedì", "Martedì", "Mercoledì", "Giovedì", "Venerdì"].map((n, i) =>
+  return `<div class="largo"><label>Giorni di lavoro</label><div class="chips giorni-lav">${["Lunedì", "Martedì", "Mercoledì", "Giovedì", "Venerdì", "Sabato", "Domenica"].map((n, i) =>
     `<label class="chip-g"><input type="checkbox" name="gl${i}" ${g.includes(i) ? "checked" : ""}> ${n}</label>`).join("")}</div>
-    <div class="tenue" style="font-size:12px;margin-top:4px">Nei giorni non spuntati non si compila nulla e non mancano ore (es. 80% da lunedì a giovedì).</div></div>`;
+    <div class="tenue" style="font-size:12px;margin-top:4px">Nei giorni non spuntati non si compila nulla e non mancano ore (es. 80% da lunedì a giovedì). Sabato e domenica compaiono nelle Presenze solo se spuntati qui.</div></div>`;
 }
 export function giorniDaForm(f) {
-  const g = [0, 1, 2, 3, 4].filter(i => f[`gl${i}`]?.checked);
+  const g = [0, 1, 2, 3, 4, 5, 6].filter(i => f[`gl${i}`]?.checked);
   return g.length ? g : [0, 1, 2, 3, 4];
 }

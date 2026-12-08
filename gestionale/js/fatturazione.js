@@ -11,7 +11,8 @@ import { mandatoDiRegistrazione } from "./mandati.js";
 
 let cliSel = null;      // cliente aperto nel dettaglio
 let cerca = "";
-let ordine = "pronti";   // ordine dell'elenco
+let ordine = "pronti";
+let aperti = new Set();  // dettagli aperti nella scheda (restano aperti dopo una correzione)   // ordine dell'elenco
 const GIORNI_FINE_FISSI = 15;   // onorari fissi: si segnalano da 15 giorni prima della fine del periodo
 const SOGLIA_OLTRE = 115;
 // nome breve del lavoro, al posto di "onorario": Contabilità 3° trimestre 2026, Domiciliazione 2026
@@ -109,8 +110,10 @@ async function carica() {
   const forfait = periodiDaFatturare(clienti, fatture, sc.tutte || [], oggi).map(x => {
     const nelPer = aperte.filter(r => r.clienteId === x.clienteId && r.mand === x.k && (r.gruppo === "mandato" || r.gruppo === "non") && r.data >= x.p.da && r.data <= x.p.a);
     // consumo: ore nel mandato del periodo contro le ore previste dall'onorario (onorario del periodo ÷ tariffa)
-    const usati = nelPer.reduce((t, r) => t + r.minuti, 0), previsti = x.fisso ? 0 : minutiPrevisti(x.importo, mmDi[x.clienteId]?.contabilita.tariffa);
-    return { ...x, ids: nelPer.map(r => r.id), usati, previsti, oltre: previsti ? usati - previsti : 0, perc: previsti ? Math.round(usati / previsti * 100) : null };
+    // effettive = minuti del mandato dopo le correzioni di chi fattura; il resto è tempo sforato non fatturato
+    const lavorate = nelPer.reduce((t, r) => t + r.minuti, 0), usati = nelPer.filter(r => r.gruppo === "mandato").reduce((t, r) => t + r.fatt, 0);
+    const previsti = x.fisso ? 0 : minutiPrevisti(x.importo, mmDi[x.clienteId]?.contabilita.tariffa);
+    return { ...x, ids: nelPer.map(r => r.id), lavorate, usati, previsti, oltre: previsti ? usati - previsti : 0, perc: previsti ? Math.round(usati / previsti * 100) : null };
   });
   const minPrat = {}; lavoro.filter(r => r.praticaId).forEach(r => { minPrat[r.praticaId] = (minPrat[r.praticaId] || 0) + r.fatt; });
   const pratDaFatt = pratiche.filter(p => p.fase === "Conclusa" && p.fatturazione?.modo !== "Non fatturare" && p.fatturazione?.stato !== "Fatturata" && cliPer[p.clienteId])
@@ -239,7 +242,7 @@ function dettaglio(el, d) {
       <td style="white-space:nowrap">${e(fmtData(r.data))}</td><td>${e(r.autoreNome || "")}</td>
       <td class="desc-r"><div class="testo-r">${e(r.descrizione || "")}</div>${r.praticaId ? `<div class="tenue" style="font-size:12px">Pratica: ${e(r.praticaTitolo || nomePrat[r.praticaId] || "")}</div>` : ""}</td>
       <td class="num">${r.minuti}</td>
-      <td class="num">${r.gruppo === "extra" || r.gruppo === "pratica" ? `<input type="number" class="m-f" min="0" max="${r.minuti}" step="1" value="${r.fatt}" aria-label="Minuti da fatturare">` : `<span class="tenue">${r.gruppo === "non" ? 0 : r.minuti}</span>`}</td>
+      <td class="num">${r.gruppo === "extra" || r.gruppo === "pratica" || r.gruppo === "mandato" ? `<input type="number" class="m-f" min="0" max="${r.minuti}" step="1" value="${r.fatt}" aria-label="Minuti da fatturare">` : `<span class="tenue">${r.gruppo === "non" ? 0 : r.minuti}</span>`}</td>
       <td class="num">${r.strac ? `<strong class="neg">${r.strac}</strong>` : "–"}</td>
       <td><select class="t-r" aria-label="Tipo">${(r.praticaId ? [["extra", "Pratica"], ["non", "Non fatturabile"]] : TIPI_RETT).map(([k, n]) => `<option value="${k}"${(r.rett?.tipo || (r.tf === "pratica" ? "extra" : r.tf)) === k ? " selected" : ""}>${n}</option>`).join("")}</select></td>
       <td><input class="n-r" value="${e(rett?.nota || "")}" placeholder="Motivo (facoltativo)" aria-label="Nota della rettifica">
@@ -250,7 +253,7 @@ function dettaglio(el, d) {
   const tabella = (rr, modificabile, key) => {
     if (!rr.length) return "";
     liste[key] = rr;
-    const ins = rr.reduce((s, r) => s + r.minuti, 0), fat = rr.reduce((s, r) => s + (r.gruppo === "mandato" ? r.minuti : r.gruppo === "non" ? 0 : r.fatt), 0), str = rr.reduce((s, r) => s + r.strac, 0);
+    const ins = rr.reduce((s, r) => s + r.minuti, 0), fat = rr.reduce((s, r) => s + (r.gruppo === "non" ? 0 : r.fatt), 0), str = rr.reduce((s, r) => s + r.strac, 0);
     return `<div><table class="tabella tab-f"><colgroup><col style="width:3%"><col style="width:9%"><col style="width:9%"><col style="width:33%"><col style="width:7%"><col style="width:10%"><col style="width:6%"><col style="width:11%"><col style="width:12%"></colgroup><thead><tr><th></th><th>Data</th><th>Chi</th><th>Descrizione</th><th class="num">Inseriti</th><th class="num">Da fatturare</th><th class="num">Non fatt.</th><th>Tipo</th><th>Nota</th></tr></thead>
       <tbody>${rr.map(r => rigaReg(r, modificabile)).join("")}</tbody>
       <tfoot><tr><td></td><td colspan="3">Totale</td><td class="num">${ins}</td><td class="num">${modificabile ? `<input type="number" class="tot-g" min="0" max="${ins}" step="1" value="${fat}" aria-label="Minuti da fatturare in totale"> <button type="button" class="btn piccolo" data-ripart="${key}" title="Divide i minuti tolti sulle righe in proporzione">Applica</button>` : fat}</td>
@@ -262,9 +265,16 @@ function dettaglio(el, d) {
     <td>${e(nomeLavoro(x.k))} ${e(x.p.etichetta)} <span class="tenue">(${e(fmtData(x.p.da))}–${e(fmtData(x.p.a))})</span> ${stPer(x)}
       ${x.lavori.length && !x.mancano.length ? `<span class="tenue lav-f" title="${e(x.lavori.map(o => `✓ ${o.etichetta}`).join("\n"))}">✓ ${x.lavori.length} ${x.lavori.length === 1 ? "lavoro" : "lavori"}</span>` : ""}</td>
     <td class="num">CHF ${fmtNum(x.importo)}</td></tr>`;
+  // ore del mandato nel periodo, da aprire e correggere: effettive (in "Da fatturare") e sforate non fatturate
+  const orePeriodo = x => righe.filter(r => r.mand === x.k && (r.gruppo === "mandato" || r.gruppo === "non") && r.data >= x.p.da && r.data <= x.p.a);
+  const dettPer = x => { const rr = orePeriodo(x); if (!rr.length) return "";
+    const str = rr.reduce((t, r) => t + r.strac, 0), non = rr.filter(r => r.gruppo === "non").reduce((t, r) => t + r.minuti, 0);
+    return `<tr class="ore-per"><td></td><td colspan="2"><details class="nel-f" data-k="${e(x.id)}"${aperti.has(x.id) ? " open" : ""}><summary>Ore del periodo: ${rr.length} registrazioni · lavorate ${hh(x.lavorate)} · effettive nel mandato <strong>${hh(x.usati)}</strong>${x.previsti ? ` su ${hh(x.previsti)} previste` : ""}${str || non ? ` · <span class="neg">non fatturate ${hh(str + non)}</span>` : ""} — apri per correggere</summary>
+      <p class="tenue" style="font-size:12px;margin:6px 0">In "Da fatturare" scrivi i minuti effettivi da contare nel mandato: la differenza resta come tempo sforato non fatturato. Con "Tipo" sposti una riga in extra (fatturata a parte) o non fatturabile.</p>
+      ${tabella(rr, true, "per_" + x.id)}</details></td></tr>`; };
   const rigaConsumo = x => `${!x.fisso && x.previsti && x.usati ? `<tr class="consumo-f${x.perc > SOGLIA_OLTRE ? " oltre" : ""}"><td></td><td colspan="2">
       <div class="consumo-b"><span style="width:${Math.min(100, x.usati / Math.max(x.usati, x.previsti) * 100)}%"></span>${x.oltre > 0 ? `<i style="left:${x.previsti / x.usati * 100}%"></i>` : ""}</div>
-      <div style="font-size:13px">${e(x.p.etichetta)}${x.anticipo ? " (in corso)" : ""}: nel mandato ${hh(x.usati)} su ${hh(x.previsti)} previste (${x.perc}%)${x.oltre > 0 ? ` · <strong class="${x.perc > SOGLIA_OLTRE ? "neg" : ""}">${hh(x.oltre)} oltre il previsto</strong>` : ""}</div>
+      <div style="font-size:13px">${e(x.p.etichetta)}${x.anticipo ? " (in corso)" : ""}: nel mandato ${hh(x.usati)} effettive su ${hh(x.previsti)} previste (${x.perc}%)${x.oltre > 0 ? ` · <strong class="${x.perc > SOGLIA_OLTRE ? "neg" : ""}">${hh(x.oltre)} oltre il previsto</strong>` : ""}</div>
       ${x.oltre > 0 ? `<label class="sup-f"><input type="checkbox" class="sel-sup" data-id="${e(x.id)}"> Fattura le ore supplementari: <input type="number" class="min-sup" min="1" step="1" value="${x.oltre}" aria-label="Minuti supplementari"> min × CHF ${fmtNum(tarCli)}/h
         <span class="tenue">— solo se il lavoro in più è del cliente, non un nostro ritardo</span></label>` : ""}</td></tr>` : ""}`;
 
@@ -273,13 +283,15 @@ function dettaglio(el, d) {
   const mandati = TIPI_MANDATO.map(([k, n]) => {
     const tutti = forf.filter(x => x.k === k && !x.fisso), per = tutti.filter(x => !x.anticipo), cons = tutti.filter(x => x.previsti && x.usati);
     const ext = righe.filter(r => r.gruppo === "extra" && !r.praticaId && categoriaDi(r) === k);
-    const nel = righe.filter(r => r.mand === k && (r.gruppo === "mandato" || r.gruppo === "non"));
+    // ore del mandato che non stanno in nessun periodo mostrato (restano qui sotto)
+    const inPer = new Set(tutti.flatMap(x => orePeriodo(x).map(r => r.id)));
+    const nel = righe.filter(r => r.mand === k && (r.gruppo === "mandato" || r.gruppo === "non") && !inPer.has(r.id));
     if (!per.length && !ext.length && !nel.length && !cons.length) return "";
     const m = d.mmDi[c.id][k], minExt = ext.reduce((t, r) => t + r.fatt, 0);
     return `<section class="pannello sez-f mand-f"><div class="testa-d"><h2>${e(n)}</h2><span class="tenue" style="font-size:13px">${aForfait(m) ? `annuo CHF ${fmtNum(Number(m.budget))} · fatturazione ${e(freqMandato(k, m).toLowerCase())}` : "a ore"}</span></div>
-      ${per.length || cons.length ? `<table class="tabella per-f"><tbody>${per.map(rigaPer).join("")}${cons.map(rigaConsumo).join("")}</tbody></table>` : ""}
+      ${per.length || cons.length ? `<table class="tabella per-f"><tbody>${per.map(x => rigaPer(x) + (x.previsti && x.usati && !x.anticipo ? rigaConsumo(x) : "") + dettPer(x)).join("")}${cons.filter(x => x.anticipo).map(x => rigaConsumo(x) + dettPer(x)).join("")}</tbody></table>` : ""}
       ${ext.length ? `<h3 class="sotto-f">Ore extra su questo mandato <span class="extra-f">${hh(minExt)} · CHF ${fmtNum(r2(ext.reduce((t, r) => t + r.fatt / 60 * r.tariffa, 0)))}</span></h3>${tabella(ext, true, "ext_" + k)}` : ""}
-      ${nel.length ? `<details class="nel-f"><summary>Ore nel mandato: ${nel.length} registrazioni · ${hh(nel.reduce((t, r) => t + r.minuti, 0))} — apri per spostarle in extra o non fatturabili</summary>${tabella(nel, false, "nel_" + k)}</details>` : ""}
+      ${nel.length ? `<details class="nel-f"><summary>Altre ore nel mandato: ${nel.length} registrazioni · ${hh(nel.reduce((t, r) => t + r.minuti, 0))}</summary>${tabella(nel, true, "nel_" + k)}</details>` : ""}
     </section>`;
   }).join("");
   const consul = righe.filter(r => r.gruppo === "extra" && !r.praticaId && categoriaDi(r) === "consulenza");
@@ -328,7 +340,7 @@ function dettaglio(el, d) {
     const rett = pulita ? null : { minuti: tipo === "non" ? 0 : (minuti ?? r.minuti), tipo: tipo && tipo !== tipoOrig ? tipo : null, nota: nota || "", da: u.nome, il: new Date().toISOString() };
     await D.aggiornaRegistrazioni([r.id], { rett });
   };
-  const ricarica = async () => { const y = window.scrollY; await vistaFatturazione(el); window.scrollTo(0, y); };
+  const ricarica = async () => { const y = window.scrollY; aperti = new Set([...el.querySelectorAll("details[data-k][open]")].map(x => x.dataset.k)); await vistaFatturazione(el); window.scrollTo(0, y); };
   el.querySelectorAll("tr[data-r]").forEach(tr => {
     const r = righe.find(x => x.id === tr.dataset.r);
     const leggi = () => {
@@ -411,7 +423,7 @@ function dettaglio(el, d) {
       distinta: [...regSel.filter(r => !r.praticaId), ...regPrat].map(r => ({ data: r.data, chi: r.autoreNome || "", cat: r.praticaId ? "pratiche" : categoriaDi(r), testo: r.voceFattura || r.descrizione || "", minuti: r.fatt }))
         .sort((a, b) => CATEGORIE.findIndex(([k]) => k === a.cat) - CATEGORIE.findIndex(([k]) => k === b.cat) || a.data.localeCompare(b.data)),
       forfait: fSel.map(x => ({ id: x.id, k: x.k, periodo: x.p.periodo, etichetta: x.p.etichetta, da: x.p.da, a: x.p.a, anticipo: !!x.anticipo, importo: x.importo, ids: x.ids })),
-      incluse: righe.filter(r => fSel.some(x => x.ids.includes(r.id))).map(r => ({ data: r.data, chi: r.autoreNome || "", cat: r.mand, testo: r.voceFattura || r.descrizione || "", minuti: r.minuti })).sort((a, b) => a.data.localeCompare(b.data)),
+      incluse: righe.filter(r => fSel.some(x => x.ids.includes(r.id)) && r.gruppo === "mandato" && r.fatt > 0).map(r => ({ data: r.data, chi: r.autoreNome || "", cat: r.mand, testo: r.voceFattura || r.descrizione || "", minuti: r.fatt })).sort((a, b) => a.data.localeCompare(b.data)),
       pratiche: pSel.map(p => ({ id: p.id, titolo: p.titolo, importo: p.importo })), spese: sSel.map(x => x.id) };
   };
   const mostraBozza = (b) => {

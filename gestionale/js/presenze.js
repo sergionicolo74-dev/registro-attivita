@@ -21,6 +21,8 @@ const meseDopo = (m, n) => dataISO(+m.slice(0, 4), +m.slice(5, 7) + n, 1).slice(
 const nomeMese = m => `${MESI[+m.slice(5, 7) - 1]} ${m.slice(0, 4)}`;
 const ore = min => min == null ? "" : `${Math.floor(min / 60)}:${String(min % 60).padStart(2, "0")}`;
 const breve = d => fmtData(d).slice(0, 5);
+/** Ore in più (verde) o in meno (rosso) rispetto alle dovute. */
+const piuMeno = min => `<span class="${min < 0 ? "neg" : min > 0 ? "pos" : ""}">${fmtSaldo(min)}</span>`;
 const nomeSett = l => `${breve(l)} – ${fmtData(aggiungiGiorni(l, 6))}`;
 const giorni = (da, a) => { const l = []; for (let d = da; d <= a; d = aggiungiGiorni(d, 1)) l.push(d); return l; };
 
@@ -130,8 +132,8 @@ export async function vistaPresenze(el) {
   <div class="kpi-mini">
     <div class="kpi-b fermo"><span class="tenue">Dovute ${dicitura}</span><strong>${fmtDurata(rTutto.dovute)}</strong>${rPer.dovute !== rTutto.dovute ? `<span class="tenue">${fmtDurata(rPer.dovute)} fino a ${e(fmtData(fineCalc))}</span>` : ""}</div>
     <div class="kpi-b fermo"><span class="tenue">Lavorate</span><strong>${fmtDurata(rPer.lavorate)}</strong>${rPer.credito ? `<span class="tenue">+ ${fmtDurata(rPer.credito)} assenze/vacanze</span>` : ""}</div>
-    <div class="kpi-b fermo"><span class="tenue">Saldo ${dicitura}${rPer.dovute !== rTutto.dovute ? " finora" : ""}</span><strong class="${rPer.saldo < 0 ? "neg" : ""}">${fmtSaldo(rPer.saldo)}</strong></div>
-    ${modo !== "anno" ? `<div class="kpi-b fermo"><span class="tenue">Saldo ${anno} fino a ${e(fmtData(fineCalc < inizioAnno ? inizioAnno : fineCalc))}</span><strong class="${saldoAnno < 0 ? "neg" : ""}">${fmtSaldo(saldoAnno)}</strong></div>` : (profilo.saldoRiportatoMinuti ? `<div class="kpi-b fermo"><span class="tenue">Saldo con il riporto</span><strong class="${saldoAnno < 0 ? "neg" : ""}">${fmtSaldo(saldoAnno)}</strong></div>` : "")}
+    <div class="kpi-b fermo"><span class="tenue">${rPer.saldo < 0 ? "Ore in meno" : "Ore in più"}${rPer.dovute !== rTutto.dovute ? " finora" : ""}</span><strong>${piuMeno(rPer.saldo)}</strong></div>
+    ${modo !== "anno" ? `<div class="kpi-b fermo"><span class="tenue">Saldo ${anno} fino a ${e(fmtData(fineCalc < inizioAnno ? inizioAnno : fineCalc))}</span><strong>${piuMeno(saldoAnno)}</strong></div>` : (profilo.saldoRiportatoMinuti ? `<div class="kpi-b fermo"><span class="tenue">Saldo con il riporto</span><strong class="${saldoAnno < 0 ? "neg" : ""}">${fmtSaldo(saldoAnno)}</strong></div>` : "")}
     <div class="kpi-b fermo"><span class="tenue">Vacanze ${anno}</span><strong>${String(rAnno.vacanze).replace(".5", "½")} ${rAnno.vacanze === 1 ? "giorno" : "giorni"}</strong>${profilo.giorniVacanza ? `<span class="tenue">su ${String(dirittoVacanze(profilo)).replace(".5", "½")}</span>` : ""}</div>
     <div class="kpi-b fermo"><span class="tenue">Giorni da compilare</span><strong>${rPer.daCompilare ? stato("urgente", String(rPer.daCompilare)) : stato("ok", "0")}</strong>${modo === "settimana" && arretrate.length ? `<span class="tenue">+ ${arretrate.reduce((s, x) => s + x.n, 0)} nelle settimane passate</span>` : ""}</div>
   </div>
@@ -204,52 +206,55 @@ export async function vistaPresenze(el) {
         ${dov && p.minuti == null && p.entrata == null && !p.assenza && !lib ? `<div><button type="button" class="btn piccolo" data-std="1" title="Orario standard ${fmtOrario(entStd)}–${fmtOrario(entStd + dov + pausaStd)}">Standard</button></div>` : ""}</td>
       <td><select class="ass-in" aria-label="Assenza ${e(fmtData(d))}"><option value=""></option>${TIPI_ASSENZA.map(t => `<option${t === p.assenza ? " selected" : ""}>${e(t)}</option>`).join("")}</select>${p.daPiano ? '<div class="tenue" style="font-size:12px">dal piano vacanze</div>' : ""}</td>
       <td class="num">${reg ? `${fmtDurata(reg)}${p.minuti && reg > p.minuti ? `<div>${stato("urgente", "più della presenza")}</div>` : ""}` : '<span class="tenue">–</span>'}</td>
-      <td class="num">${saldo == null ? "" : `<span class="${saldo < 0 ? "neg" : ""}">${fmtSaldo(saldo)}</span>`}</td></tr>`;
+      <td class="num">${saldo == null ? "" : piuMeno(saldo)}</td></tr>`;
   }
   function rigaSettimana(gg) {
     const t = somma(gg), saldo = t.lav + t.cred - t.dov;
-    return `<tr class="tot-sett"><td colspan="5">Settimana ${e(breve(gg[0]))} – ${e(breve(gg[gg.length - 1]))}</td><td class="num">${fmtDurata(t.lav)}</td><td></td>
-      <td class="num">${t.reg ? fmtDurata(t.reg) : "–"}</td><td class="num"><span class="${saldo < 0 ? "neg" : ""}">${t.dov || t.lav ? fmtSaldo(saldo) : ""}</span></td></tr>`;
+    return `<tr class="tot-sett"><td>Settimana ${e(breve(gg[0]))} – ${e(breve(gg[gg.length - 1]))}</td><td class="num">${t.dov ? fmtDurata(t.dov) : "–"}</td><td colspan="3"></td><td class="num">${fmtDurata(t.lav)}</td><td></td>
+      <td class="num">${t.reg ? fmtDurata(t.reg) : "–"}</td><td class="num">${t.dov || t.lav || t.cred ? piuMeno(saldo) : ""}</td></tr>`;
   }
   function tabellaGiorni() {
     const gg = giorni(da, a);
     let righe = "";
     if (modo === "settimana") righe = gg.map(rigaGiorno).join("");
     else { let blocco = []; gg.forEach((d, i) => { righe += rigaGiorno(d); blocco.push(d); if (giornoSettimana(d) === 6 || i === gg.length - 1) { righe += rigaSettimana(blocco); blocco = []; } }); }
-    return `<div class="pannello" style="padding:0"><div class="scorri"><table class="tabella presenze"><thead><tr><th>Giorno</th><th class="num">Dovute</th><th>Entrata</th><th>Uscita</th><th>Pausa</th><th class="num">Lavorate</th><th>Assenza</th><th class="num">Registro ore</th><th class="num">Saldo</th></tr></thead><tbody>${righe}</tbody></table></div></div>`;
+    return `<div class="pannello" style="padding:0"><div class="scorri"><table class="tabella presenze"><thead><tr><th>Giorno</th><th class="num">Dovute</th><th>Entrata</th><th>Uscita</th><th>Pausa</th><th class="num">Lavorate</th><th>Assenza</th><th class="num">Registro ore</th><th class="num">In più / in meno</th></tr></thead><tbody>${righe}</tbody></table></div></div>`;
   }
 }
 
 /** Grafico: per ogni colonna le ore di presenza divise in ore registrate (per tipo) e ore non registrate; la tacca nera sono le ore dovute. */
 function graficoOre(col, tot, modo) {
-  const max = Math.max(60, ...col.map(c => Math.max(c.lav, c.reg, c.dov, c.dovTutto || 0)));
+  const max = Math.max(60, ...col.map(c => Math.max(c.lav, c.reg)));
   // non registrate = per ogni giorno la presenza che manca nel Registro ore
   const nonReg = tot.vuoto, perc = tot.lav ? Math.round((tot.lav - nonReg) / tot.lav * 100) : 0;
   const barra = c => {
     const pz = CAT_REG.map(([k, n, col]) => c[k] ? `<span class="gb-pz" style="height:${c[k] / max * 100}%;background:${col}" title="${e(n)}: ${fmtDurata(c[k])}"></span>` : "").join("");
     const vuoto = c.vuoto;
-    const dov = c.dovTutto || c.dov;
-    return `<div class="gb-col" title="${e(c.et)} · presenza ${fmtDurata(c.lav)} · registrate ${fmtDurata(c.reg)}${vuoto ? ` · non registrate ${fmtDurata(vuoto)}` : ""}${dov ? ` · dovute ${fmtDurata(dov)}` : ""}">
-      <div class="gb-area">${dov ? `<span class="gb-dov" style="bottom:${dov / max * 100}%"></span>` : ""}
+    // sopra la barra: ore in più o in meno rispetto alle dovute (solo per i giorni già passati)
+    const passato = c.dov || c.lav || c.cred, saldo = c.lav + c.cred - c.dov;
+    return `<div class="gb-col" title="${e(c.et)} · presenza ${fmtDurata(c.lav)}${passato ? ` · dovute ${fmtDurata(c.dov)} · ${saldo >= 0 ? "in più" : "in meno"} ${fmtDurata(Math.abs(saldo))}` : ""}${vuoto ? ` · non registrate ${fmtDurata(vuoto)}` : ""}">
+      <div class="gb-sal">${passato ? piuMeno(saldo) : ""}</div>
+      <div class="gb-area">
         <div class="gb-stack">${vuoto ? `<span class="gb-pz gb-vuoto" style="height:${vuoto / max * 100}%" title="Non registrate: ${fmtDurata(vuoto)}"></span>` : ""}${pz}</div></div>
       <div class="gb-et">${e(c.et)}</div><div class="gb-v">${c.lav ? fmtDurata(c.lav) : ""}</div></div>`;
   };
   return `<section class="pannello graf-ore">
     <div class="gb-testa"><h3 style="font-size:15px;margin:0">Presenza e ore registrate</h3>
-      <div class="gb-sintesi">Presenza <strong>${fmtDurata(tot.lav)}</strong> · nel Registro ore <strong>${fmtDurata(tot.reg)}</strong>${tot.lav ? ` (${perc}%)` : ""} · non registrate <strong>${fmtDurata(nonReg)}</strong></div></div>
+      <div class="gb-sintesi">Presenza <strong>${fmtDurata(tot.lav)}</strong> = registrate <strong>${fmtDurata(tot.lav - nonReg)}</strong>${tot.lav ? ` (${perc}%)` : ""} + non registrate <strong>${fmtDurata(nonReg)}</strong></div></div>
     <div class="gb-grafico${modo === "anno" ? " anno" : ""}">${col.map(barra).join("")}</div>
-    <div class="gb-legenda">${CAT_REG.map(([k, n, c]) => `<span><i style="background:${c}"></i>${e(n)} ${fmtDurata(tot[k])}</span>`).join("")}<span><i class="gb-vuoto"></i>Presenza non registrata ${fmtDurata(nonReg)}</span><span><i class="gb-tacca"></i>Ore dovute</span></div>
+    <div class="gb-legenda">${CAT_REG.map(([k, n, c]) => `<span><i style="background:${c}"></i>${e(n)} ${fmtDurata(tot[k])}</span>`).join("")}<span><i class="gb-vuoto"></i>Presenza non registrata ${fmtDurata(nonReg)}</span><span><b class="pos">+</b> / <b class="neg">−</b> ore in più / in meno delle dovute</span></div>
+    ${tot.reg > tot.lav - nonReg + 1 ? `<div class="tenue" style="font-size:11px;margin-top:4px">Nel Registro ore ${fmtDurata(tot.reg)} in tutto: ${fmtDurata(tot.reg - (tot.lav - nonReg))} in giorni senza presenza o oltre la presenza.</div>` : ""}
   </section>`;
 }
 
 function tabellaAnno(col, tot) {
   const riga = (c, et, link) => { const saldo = c.lav + c.cred - c.dov, vuoto = c.vuoto;
     return `<tr><td>${link ? `<a href="#" data-mese="${c.mese}">${e(et)}</a>` : `<strong>${e(et)}</strong>`}</td><td class="num">${c.dov ? fmtDurata(c.dov) : "–"}</td><td class="num">${c.lav ? fmtDurata(c.lav) : "–"}</td>
-      <td class="num">${c.cred ? fmtDurata(c.cred) : "–"}</td><td class="num">${c.dov || c.lav ? `<span class="${saldo < 0 ? "neg" : ""}">${fmtSaldo(saldo)}</span>` : ""}</td>
+      <td class="num">${c.cred ? fmtDurata(c.cred) : "–"}</td><td class="num">${c.dov || c.lav ? piuMeno(saldo) : ""}</td>
       <td class="num">${c.reg ? fmtDurata(c.reg) : "–"}</td><td class="num">${vuoto ? fmtDurata(vuoto) : "–"}</td><td class="num">${c.lav ? Math.round((c.lav - vuoto) / c.lav * 100) + "%" : ""}</td></tr>`; };
-  return `<div class="pannello" style="padding:0"><div class="scorri"><table class="tabella"><thead><tr><th>Mese</th><th class="num">Dovute</th><th class="num">Lavorate</th><th class="num">Assenze e vacanze</th><th class="num">Saldo</th><th class="num">Nel Registro ore</th><th class="num">Non registrate</th><th class="num">Presenza registrata</th></tr></thead>
+  return `<div class="pannello" style="padding:0"><div class="scorri"><table class="tabella"><thead><tr><th>Mese</th><th class="num">Dovute</th><th class="num">Lavorate</th><th class="num">Assenze e vacanze</th><th class="num">In più / in meno</th><th class="num">Nel Registro ore</th><th class="num">Non registrate</th><th class="num">Presenza registrata</th></tr></thead>
     <tbody>${col.map(c => riga(c, MESI[+c.mese.slice(5, 7) - 1], true)).join("")}</tbody><tfoot>${riga(tot, "Totale", false)}</tfoot></table></div></div>
-    <p class="tenue" style="margin-top:8px;font-size:13px">Clic su un mese per vederlo settimana per settimana. Il saldo conta i giorni fino a oggi.</p>`;
+    <p class="tenue" style="margin-top:8px;font-size:13px">Clic su un mese per vederlo settimana per settimana. Le ore in più o in meno contano i giorni fino a oggi.</p>`;
 }
 
 /** Campi di orario e presenze nella scheda del collaboratore (pagina Utenti). */

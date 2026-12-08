@@ -644,3 +644,8 @@ strong.neg, .kpi-b strong.neg { color: var(--rosso); }
 .avvisi-sobri .punto-r { display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: var(--rosso); margin-right: 7px; vertical-align: 1px; }
 .avvisi-sobri .link-g { background: none; border: 0; padding: 0; font: inherit; color: var(--rosso); text-decoration: underline; cursor: pointer; }
 .pres-lato .graf-ore .gb-grafico { height: 165px; }
+/* ore in più (verde) / in meno (rosso) */
+.pos { color: var(--verde); }
+.gb-sal { font-size: 11px; font-weight: 600; min-height: 15px; text-align: center; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.pres-lato .gb-sal { font-size: 10px; }
+.gb-legenda b { font-weight: 700; }

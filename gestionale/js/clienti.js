@@ -1,7 +1,7 @@
 // Modulo Clienti: elenco e scheda cliente a schede.
 import * as D from "./data.js";
 import { e, avviso, stato, statoData, campo, leggiForm, dataNonValida } from "./ui.js";
-import { fmtData, fmtOre, fmtNum, normNome, statoScadenza, campiMancanti, SERVIZI, RUOLI_PERSONA, NAZIONI, formatoIndirizzo, erroreCodicePostale,
+import { fmtData, fmtOre, fmtNum, normNome, statoScadenza, campiMancanti, SERVIZI, RUOLI_PERSONA, NAZIONI, formatoIndirizzo, erroreCodicePostale, siglaNazione,
   TIPI_MANDATO, STATI_MANDATO, RUOLI_FUNZIONE, TIPI_DOMICILIO, mandatiDi, statoMandato, daAggiornare, budgetTotale, urgenzaScadenza, praticaAperta, urgenzaPratica,
   STATI_CIVILI, TASSAZIONE_PF, ATTIVITA_PF, DOCUMENTI_DF, TIPI_TITOLI, ISCRIZIONE_TITOLI, FREQ_FATTURAZIONE, freqMandato, senzaOre, OPZIONI_IVA, TARIFFA_BASE, minutiPrevisti, fmtDurata, clienteSpeciale, oggiISO } from "./regole.js";
 import { caricaSheetJS } from "./importa.js";
@@ -137,7 +137,7 @@ export async function vistaClienti(el) {
     const righe = clienti.filter(c => !clienteSpeciale(c) && c.stato !== "Cessato").sort((a, b) => (a.codice || "").localeCompare(b.codice || "")).map(c => {
       const nome = pulito(c.ragioneSociale);
       const varianti = [...new Set([...(c.aliasNomi || []), c.nomePrecedente].map(pulito).filter(v => v && v.toLowerCase() !== nome.toLowerCase()))];
-      return [pulito(c.codice), nome, varianti.join("|"), pulito(c.npa), pulito(c.nazione || "Svizzera")];
+      return [pulito(c.codice), nome, varianti.join("|"), pulito(c.npa), siglaNazione(c.nazione)];
     });
     const testo = [["codice", "nome", "varianti", "npa", "nazione"], ...righe].map(r => r.join(";")).join("\n") + "\n";
     const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([testo], { type: "text/csv;charset=utf-8" })); a.download = "clienti.csv"; a.click();

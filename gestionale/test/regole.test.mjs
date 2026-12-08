@@ -372,3 +372,9 @@ console.log("Test compiti superati");
   tst("NPA a 5 cifre in Svizzera: errore", !!erroreCodicePostale("", "22100"));
   tst("Stati Uniti: non controllato", erroreCodicePostale("Stati Uniti", "NY 10001") === null);
 }
+{
+  const tst = (n, v) => { if (!v) { console.error("FALLITO", n); process.exitCode = 1; } else console.log("ok", n); };
+  const { siglaNazione, NAZIONI } = await import("../js/regole.js");
+  tst("sigla CH predefinita", siglaNazione() === "CH" && siglaNazione("Italia") === "IT" && siglaNazione("Regno Unito") === "GB");
+  tst("tutte le nazioni hanno la sigla", NAZIONI.filter(n => n !== "Altra nazione").every(n => siglaNazione(n).length === 2));
+}

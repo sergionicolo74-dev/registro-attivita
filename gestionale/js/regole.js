@@ -720,6 +720,10 @@ export function prontoDaFatturare(k, p, scadenzeCli, oggi) {
 // ---------- Nazione e indirizzo ----------
 export const NAZIONI = ["Svizzera", "Italia", "Germania", "Francia", "Austria", "Liechtenstein", "San Marino", "Principato di Monaco", "Spagna", "Portogallo",
   "Paesi Bassi", "Belgio", "Lussemburgo", "Regno Unito", "Irlanda", "Stati Uniti", "Altra nazione"];
+/** Sigla ISO a 2 lettere della nazione (CH se non indicata; vuota per "Altra nazione"). */
+const SIGLE = { Svizzera: "CH", Italia: "IT", Germania: "DE", Francia: "FR", Austria: "AT", Liechtenstein: "LI", "San Marino": "SM", "Principato di Monaco": "MC",
+  Spagna: "ES", Portogallo: "PT", "Paesi Bassi": "NL", Belgio: "BE", Lussemburgo: "LU", "Regno Unito": "GB", Irlanda: "IE", "Stati Uniti": "US" };
+export const siglaNazione = naz => SIGLE[naz || "Svizzera"] ?? "";
 /** Nomi dei campi e formato del codice postale secondo la nazione (Svizzera se non indicata). */
 export function formatoIndirizzo(naz) {
   const n = naz || "Svizzera";

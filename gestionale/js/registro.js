@@ -12,8 +12,8 @@ let giorno = oggiISO();
 let soloMie = true;
 let modifica = null; // registrazione in modifica
 // Elenco completo
-let ePeriodo = "anno", eCli = "", eMand = "", eFatt = "", eCerca = "", eQuante = 50;
-const PERIODI_E = [["mese", "Questo mese"], ["tre", "Ultimi 3 mesi"], ["anno", "Quest'anno"], ["tutto", "Dall'inizio"]];
+let ePeriodo = "settimana", eCli = "", eMand = "", eFatt = "", eCerca = "", eQuante = 50;
+const PERIODI_E = [["settimana", "Questa settimana"], ["mese", "Questo mese"], ["tre", "Ultimi 3 mesi"], ["anno", "Quest'anno"], ["tutto", "Dall'inizio"]];
 const chiusa = r => !!r.fatturataIl;
 let sQuante = 20;
 let tipoDopo = null; // dopo aver salvato una spesa si resta sulla scheda Spesa
@@ -25,7 +25,7 @@ export async function vistaRegistro(el) {
   const admin = D.isAdmin(), u = D.utenteCorrente();
   const lun = lunedi(giorno), dom = aggiungiGiorni(lun, 6);
   const oggiE = oggiISO();
-  const daE = ePeriodo === "mese" ? oggiE.slice(0, 8) + "01" : ePeriodo === "tre" ? aggiungiGiorni(oggiE, -92) : ePeriodo === "anno" ? oggiE.slice(0, 4) + "-01-01" : "2000-01-01";
+  const daE = ePeriodo === "settimana" ? lunedi(oggiE) : ePeriodo === "mese" ? oggiE.slice(0, 8) + "01" : ePeriodo === "tre" ? aggiungiGiorni(oggiE, -92) : ePeriodo === "anno" ? oggiE.slice(0, 4) + "-01-01" : "2000-01-01";
   const [clienti, reg, profilo, presOggi, pratiche, tutte, spese] = await Promise.all([D.listaClienti(), D.listaRegistrazioniPeriodo(lun, dom),
     D.leggiProfilo(u.uid).catch(() => null), D.listaPresenze(u.uid, giorno, giorno).catch(() => []), D.listaPratiche().catch(() => []),
     D.listaRegistrazioniPeriodo(daE, "2999-12-31").catch(() => []), D.listaSpese(daE).catch(() => [])]);

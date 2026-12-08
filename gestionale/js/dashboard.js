@@ -13,7 +13,7 @@ import { fmtData, fmtDurata, fmtNum, oggiISO, aggiungiGiorni, periodoDi, spostaP
 import { mandatoDiRegistrazione } from "./mandati.js";
 import { carica as caricaScadenze } from "./scadenziario.js";
 
-let periodo = "mese", rif = oggiISO(), chi = null, scheda = "panoramica";
+let periodo = "settimana", rif = oggiISO(), chi = null, scheda = "panoramica";
 const TARIFFA = 150;
 const QUOTA = { settimana: 7 / 365, mese: 1 / 12, trimestre: 1 / 4, anno: 1 };
 const h = (min) => fmtDurata(Math.round(min || 0));

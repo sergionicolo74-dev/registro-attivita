@@ -36,8 +36,8 @@ Regole fisse: dati KYC e fiduciante solo amministratori; numero dei documenti d'
 | Scadenziario | Scadenze calcolate dai servizi: P = prorogata, … = in attesa / da depositare, ▶ = in corso |
 | Compiti | Colonne Assegnati / Presi in carico / In attesa; viste Assegnati a me, Delegati da me, Tutto lo studio; filtri cliccabili (nuovi, urgenti, scaduti, entro 5 giorni) |
 | Pratiche | Lavori fuori mandato (reclami, permessi, rateizzazioni) con fasi e controlli |
-| Fatturazione | Tempo non fatturato per cliente in minuti, rettifiche, bozza di fattura per categoria, emissione e annullamento |
-| Report | Redditività dei mandati, dettaglio ore, onorari a forfait, export "Onorari mandati (Excel)" |
+| Fatturazione | Unico posto dove si fattura: tempo non fatturato per cliente in minuti, rettifiche, onorari dei periodi chiusi e in anticipo, acconti e loro deduzione, bozza per categoria con periodo, rapporto delle prestazioni, emissione e annullamento |
+| Report | Controllo: redditività di ogni mandato sul suo periodo di fatturazione (ultimo chiuso), dettaglio ore, rimborsi spese ai collaboratori, export "Onorari mandati (Excel)" |
 | Presenze | Settimana (predefinita), mese, anno; entrata, uscita, pausa con orario; grafico presenza / ore registrate |
 | Vacanze | Richieste e piano delle vacanze |
 | Utenti | Profili, ruolo, fatturazione, grado %, giorni di lavoro, giorni di vacanza |

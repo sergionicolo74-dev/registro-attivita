@@ -86,7 +86,7 @@ async function raccogli() {
   let pronti = 0;
   if (D.puoFatturare()) {
     const fatture = await D.listaFatture().catch(() => []);
-    pronti = new Set(periodiDaFatturare(clienti, fatture, sc.tutte || [], oggi).filter(x => !x.anticipo && x.pronto).map(x => x.clienteId)).size;
+    pronti = new Set(periodiDaFatturare(clienti, fatture, sc.tutte || [], oggi).filter(x => x.pronto && (!x.anticipo || x.fisso)).map(x => x.clienteId)).size;
   }
   return { pronti, presDaSist, mie, nuovi, aiuto, solleciti, av, fermi, studio, nome: u.nome, oggi };
 }

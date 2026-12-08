@@ -669,3 +669,22 @@ strong.neg, .kpi-b strong.neg { color: var(--rosso); }
 .campanella span { margin-left: auto; background: var(--rosso); color: #fff; border-radius: 999px; padding: 0 7px; font-size: 12px; font-weight: 700; }
 .campanella.accesa { border-color: var(--rosso); color: var(--rosso); }
 .anticipo-f td { background: #F6F8FB; } .acconto-f input { font: inherit; }
+/* Fatturazione: elenco e scheda per mandato */
+.extra-f { color: #9A5B00; font-weight: 700; }
+h2 .extra-f, h3 .extra-f { font-size: 13px; margin-left: 8px; background: #FFF1DA; padding: 1px 8px; border-radius: 999px; }
+.att-o { color: #9A5B00; }
+.kpi-extra strong { color: #9A5B00; }
+.fatt-el tr.riga-pronta td:first-child { box-shadow: inset 3px 0 0 #2E7D4F; }
+.mand-f .per-f { margin-bottom: 6px; }
+.per-f td { vertical-align: top; }
+.consumo-f td { border-top: 0; padding-top: 0; }
+.consumo-b { position: relative; height: 8px; background: #EEECE7; border-radius: 4px; margin: 2px 0 4px; max-width: 420px; overflow: hidden; }
+.consumo-b span { position: absolute; inset: 0 auto 0 0; background: #3F78B5; border-radius: 4px; }
+.consumo-f.oltre .consumo-b span { background: #C0392B; }
+.consumo-b i { position: absolute; top: -2px; bottom: -2px; width: 2px; background: #1A1A18; }
+.sup-f { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; font-size: 13px; margin-top: 4px; color: var(--inchiostro); font-weight: 400; }
+.sup-f input[type=number] { width: 80px; text-align: right; }
+.sup-f input[type=checkbox] { width: auto; }
+.sotto-f { font-size: 14px; margin: 12px 0 6px; }
+.nel-f { margin-top: 10px; }
+.nel-f summary { cursor: pointer; font-size: 13px; color: var(--tenue); padding: 4px 0; }

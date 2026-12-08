@@ -239,7 +239,7 @@ function dettaglio(el, d) {
     if (!rr.length) return "";
     liste[key] = rr;
     const ins = rr.reduce((s, r) => s + r.minuti, 0), fat = rr.reduce((s, r) => s + (r.gruppo === "mandato" ? r.minuti : r.gruppo === "non" ? 0 : r.fatt), 0), str = rr.reduce((s, r) => s + r.strac, 0);
-    return `<div class="scorri"><table class="tabella tab-f"><thead><tr><th></th><th>Data</th><th>Chi</th><th>Descrizione</th><th class="num">Inseriti</th><th class="num">Da fatturare</th><th class="num">Non fatt.</th><th>Tipo</th><th>Nota</th></tr></thead>
+    return `<div><table class="tabella tab-f"><colgroup><col style="width:3%"><col style="width:9%"><col style="width:9%"><col style="width:33%"><col style="width:7%"><col style="width:10%"><col style="width:6%"><col style="width:11%"><col style="width:12%"></colgroup><thead><tr><th></th><th>Data</th><th>Chi</th><th>Descrizione</th><th class="num">Inseriti</th><th class="num">Da fatturare</th><th class="num">Non fatt.</th><th>Tipo</th><th>Nota</th></tr></thead>
       <tbody>${rr.map(r => rigaReg(r, modificabile)).join("")}</tbody>
       <tfoot><tr><td></td><td colspan="3">Totale</td><td class="num">${ins}</td><td class="num">${modificabile ? `<input type="number" class="tot-g" min="0" max="${ins}" step="1" value="${fat}" aria-label="Minuti da fatturare in totale"> <button type="button" class="btn piccolo" data-ripart="${key}" title="Divide i minuti tolti sulle righe in proporzione">Applica</button>` : fat}</td>
         <td class="num">${str ? `<strong class="neg">${str}</strong>` : "–"}</td><td colspan="2"></td></tr></tfoot></table></div>`;

@@ -694,3 +694,13 @@ h2 .extra-f, h3 .extra-f { font-size: 13px; margin-left: 8px; background: #FFF1D
 .fatt-el td:first-child { white-space: nowrap; }
 .fatt-el .stato { white-space: nowrap; font-size: 12px; }
 .lav-f { font-size: 12px; margin-left: 6px; cursor: help; }
+
+/* tabelle della fatturazione: le colonne si adattano alla pagina, niente scorrimento laterale */
+.tab-f { table-layout: fixed; }
+.tab-f th, .tab-f td { padding: 7px 6px; overflow-wrap: anywhere; }
+.tab-f th { white-space: normal; line-height: 1.2; }
+.tab-f input, .tab-f select { width: 100%; min-width: 0; box-sizing: border-box; }
+.tab-f .m-f, .tab-f .tot-g { text-align: right; }
+.tab-f tfoot .btn { margin-top: 4px; }
+.tabella input, .tabella select { max-width: 100%; }
+.per-f td.num { white-space: nowrap; }

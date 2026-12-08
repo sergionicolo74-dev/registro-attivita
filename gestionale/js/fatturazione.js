@@ -75,6 +75,13 @@ export function periodiDaFatturare(clienti, fatture, scadenze, oggi) {
   return out;
 }
 
+/** Quanti clienti hanno qualcosa pronto da fatturare (per la Dashboard di chi fattura). */
+export async function contaProntiDaFatturare() {
+  const anno = +oggiISO().slice(0, 4);
+  const [clienti, fatture, sc] = await Promise.all([D.listaClienti(), D.listaFatture().catch(() => []), caricaScadenze([anno - 1, anno, anno + 1]).catch(() => ({ tutte: [] }))]);
+  return new Set(periodiDaFatturare(clienti, fatture, sc.tutte || [], oggiISO()).filter(x => x.pronto && (!x.anticipo || x.fisso)).map(x => x.clienteId)).size;
+}
+
 /** Carica e prepara tutti i dati aperti. */
 async function carica() {
   const annoC = +oggiISO().slice(0, 4);

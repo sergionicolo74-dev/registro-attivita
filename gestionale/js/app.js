@@ -13,7 +13,8 @@ import { vistaScadenziario } from "./scadenziario.js";
 import { vistaPresenze } from "./presenze.js";
 import { vistaUtenti } from "./utenti.js";
 import { vistaVacanze } from "./vacanze.js";
-import { vistaDashboard } from "./dashboard.js";
+import { vistaDashboard } from "./home.js";
+import { vistaDirezione } from "./dashboard.js";
 import { vistaPratiche } from "./pratiche.js";
 import { vistaReport } from "./report.js";
 
@@ -21,20 +22,21 @@ const env = ambienteCorrente();
 
 // Moduli del menu. pronto=false: compare con "in arrivo" (fasi successive del piano).
 const MODULI = [
-  { id: "dashboard", nome: "Dashboard", pronto: true },
-  { id: "clienti", nome: "Clienti", pronto: true },
-  { id: "mandati", nome: "Mandati", pronto: true },
+  { id: "dashboard", nome: "Dashboard", pronto: true, gruppo: "Il mio lavoro" },
   { id: "registro", nome: "Registro ore", pronto: true },
-  { id: "scadenziario", nome: "Scadenziario", pronto: true },
+  { id: "presenze", nome: "Presenze", pronto: true },
   { id: "compiti", nome: "Compiti", pronto: true },
   { id: "pratiche", nome: "Pratiche", pronto: true },
-  { id: "fatturazione", nome: "Fatturazione", pronto: true, fatt: true },
-  { id: "report", nome: "Report", pronto: true, fatt: true },
-  { id: "presenze", nome: "Presenze", pronto: true },
-  { id: "vacanze", nome: "Vacanze", pronto: true },
-  { id: "utenti", nome: "Utenti", pronto: true, admin: true },
+  { id: "scadenziario", nome: "Scadenziario", pronto: true, gruppo: "", forte: true },
+  { id: "clienti", nome: "Clienti", pronto: true, gruppo: "Clienti" },
+  { id: "mandati", nome: "Mandati", pronto: true },
   { id: "importa", nome: "Importa dati", pronto: true, admin: true },
-  { id: "partenza", nome: "Situazione di partenza", pronto: true, admin: true }
+  { id: "partenza", nome: "Situazione di partenza", pronto: true, admin: true },
+  { id: "fatturazione", nome: "Fatturazione", pronto: true, fatt: true, gruppo: "Amministrazione" },
+  { id: "report", nome: "Report", pronto: true, fatt: true },
+  { id: "direzione", nome: "Direzione", pronto: true, admin: true },
+  { id: "vacanze", nome: "Vacanze", pronto: true, gruppo: "Studio" },
+  { id: "utenti", nome: "Utenti", pronto: true, admin: true }
 ];
 
 async function avvio() {
@@ -83,7 +85,7 @@ function mostra(u) {
 function disegnaMenu(attivo) {
   const admin = D.isAdmin(), n = numeroAttenzione();
   document.getElementById("nav").innerHTML = `<button type="button" class="campanella${n ? " accesa" : ""}" id="campanella" title="Riepilogo: termini scaduti e in scadenza">🔔 Attenzione${n ? ` <span>${n}</span>` : ""}</button>` + MODULI.filter(m => (!m.admin || admin) && (!m.fatt || D.puoFatturare())).map(m =>
-    `<a href="#/${m.id}" class="${m.id === attivo ? "attivo" : ""}"${m.id === attivo ? ' aria-current="page"' : ""}>${e(m.nome)}${m.pronto ? "" : '<span class="presto">in arrivo</span>'}</a>`).join("");
+    `${m.gruppo != null ? `<div class="gruppo-menu">${e(m.gruppo)}</div>` : ""}<a href="#/${m.id}" class="${m.id === attivo ? "attivo" : ""}${m.forte ? " forte" : ""}"${m.id === attivo ? ' aria-current="page"' : ""}>${e(m.nome)}${m.pronto ? "" : '<span class="presto">in arrivo</span>'}</a>`).join("");
 }
 
 async function instrada() {
@@ -102,6 +104,7 @@ async function instrada() {
     else if (mod === "presenze") await vistaPresenze(vista);
     else if (mod === "fatturazione" && D.puoFatturare()) await vistaFatturazione(vista);
     else if (mod === "report" && D.puoFatturare()) await vistaReport(vista);
+    else if (mod === "direzione" && D.isAdmin()) await vistaDirezione(vista);
     else if (mod === "pratiche") await vistaPratiche(vista, id ? decodeURIComponent(id) : null);
     else if (mod === "compiti") await vistaCompiti(vista, id ? decodeURIComponent(id) : null);
     else if (mod === "vacanze") await vistaVacanze(vista);

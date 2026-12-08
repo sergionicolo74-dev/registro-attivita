@@ -704,3 +704,29 @@ h2 .extra-f, h3 .extra-f { font-size: 13px; margin-left: 8px; background: #FFF1D
 .tab-f tfoot .btn { margin-top: 4px; }
 .tabella input, .tabella select { max-width: 100%; }
 .per-f td.num { white-space: nowrap; }
+/* Menu a gruppi */
+.gruppo-menu { font-size: 11px; text-transform: uppercase; letter-spacing: .05em; color: var(--tenue); margin: 14px 10px 4px; }
+.gruppo-menu:empty { margin: 8px 10px; border-top: 1px solid var(--linea); }
+#nav a.forte { font-weight: 600; }
+/* Dashboard personale */
+.home-griglia { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 14px; }
+@media (max-width: 900px) { .home-griglia { grid-template-columns: minmax(0, 1fr); } }
+.home-num strong { font-size: 26px; display: block; line-height: 1.1; }
+.home-barra { height: 10px; background: #EEECE7; border-radius: 5px; overflow: hidden; margin: 10px 0 12px; }
+.home-barra span { display: block; height: 100%; background: #3F78B5; }
+.home-righe div { display: flex; align-items: center; gap: 8px; padding: 5px 0; border-bottom: 1px solid var(--linea); font-size: 14px; }
+.home-righe strong { margin-left: auto; }
+.home-righe .pt { width: 10px; height: 10px; border-radius: 2px; display: inline-block; }
+.home-lista { list-style: none; margin: 0; padding: 0; }
+.home-lista li { padding: 7px 10px; border-left: 3px solid var(--linea); margin-bottom: 6px; background: #FAF9F6; }
+.home-lista li.liv0 { border-left-color: var(--rosso); } .home-lista li.liv1 { border-left-color: #E0A23B; }
+.home-lista li a { font-weight: 600; color: var(--inchiostro); text-decoration: none; }
+.home-lista li .tenue { font-size: 12px; }
+.home-dir { margin-top: 14px; }
+/* Numeri chiave della Direzione */
+.kpi-dir { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; margin: 0 0 14px; }
+@media (max-width: 900px) { .kpi-dir { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.kpi-dir .kpi-b { display: flex; flex-direction: column; gap: 2px; padding: 12px 14px; background: #fff; border: 1px solid var(--linea); border-radius: 10px; text-decoration: none; color: var(--inchiostro); }
+.kpi-dir .kpi-b strong { font-size: 22px; }
+.kpi-dir .kpi-b .tenue { font-size: 12px; }
+a.kpi-b:hover { border-color: var(--inchiostro); }

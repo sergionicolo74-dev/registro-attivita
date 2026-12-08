@@ -111,6 +111,12 @@ function statoPratica(p) {
   return { motivi, ferma, nonAvviata, attesaOk, termine };
 }
 
+/** Riepilogo per la Dashboard: l'ultimo calcolato all'accesso, altrimenti lo calcola. */
+export async function riepilogoAttenzione() {
+  if (!ultimo) ultimo = await raccogli().catch(() => null);
+  return ultimo;
+}
+
 /** Numero per la campanella: scaduti + in scadenza oggi/domani. */
 export const numeroAttenzione = () => ultimo ? ultimo.mie.filter(v => v.liv <= 1).length : 0;
 

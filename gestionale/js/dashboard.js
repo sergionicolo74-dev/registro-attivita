@@ -1,4 +1,4 @@
-// Dashboard a schede: Panoramica, Collaboratori, Ricavi e budget, Andamento.
+// Direzione (solo amministratore): numeri chiave in alto, poi schede Panoramica, Collaboratori, Ricavi e budget, Andamento, Incassi.
 // Ogni scheda sta in una schermata; in alto restano i semafori dello studio.
 // Colori del tempo (verificati per il daltonismo): nel mandato blu, extra arancio, pratiche verde acqua,
 // non fatturabile grigio a righe, non registrato vuoto tratteggiato. Il nome e la cifra sono sempre scritti.
@@ -9,6 +9,7 @@ import { fmtData, fmtDurata, fmtNum, oggiISO, aggiungiGiorni, periodoDi, spostaP
   urgenzaPratica, tipoFatturazione, tfDiMandato, senzaOre, aForfait, importoPratica, valoreOra, clienteSpeciale, valoreFatturabile } from "./regole.js";
 import { mandatoDiRegistrazione } from "./mandati.js";
 import { carica as caricaScadenze } from "./scadenziario.js";
+import { periodiDaFatturare } from "./fatturazione.js";
 
 let periodo = "settimana", rif = oggiISO(), chi = null, scheda = "panoramica";
 const TARIFFA = 150;
@@ -23,7 +24,45 @@ let TEMPO = TEMPO_TUTTI.filter(([k]) => k !== "BO"); // "Back office" compare so
 const RICAVI = [["contabilita", "Contabilità e Tax", "#3F78B5"], ["stipendi", "Stipendi", "#2E9AA6"], ["dichiarazione", "Dichiarazioni fiscali (DF)", "#8A6FB8"], ["funzione", "Funzione societaria", "#C4683A"], ["domiciliazione", "Domiciliazione", "#36A07A"],
   ["intestazione", "Intestazione fiduciaria", "#6F62B8"], ["extra", "Ore extra e a tariffa", "#B88A20"], ["pratiche", "Pratiche", "#C26F8E"]];
 
-export async function vistaDashboard(el) {
+// ---------- numeri chiave (Direzione e Dashboard dell'amministratore) ----------
+/** Ore fatturabili del mese, fatturato rispetto al budget dell'anno, da fatturare, da incassare. */
+export async function kpiDirezione() {
+  const oggi = oggiISO(), anno = +oggi.slice(0, 4), m0 = oggi.slice(0, 8) + "01", ieri = aggiungiGiorni(oggi, -1);
+  const [clienti, utenti, regAnno, presMese, fatture, pratiche, sc] = await Promise.all([D.listaClienti(), D.listaUtenti().catch(() => []),
+    D.listaRegistrazioniPeriodo(`${anno}-01-01`, `${anno}-12-31`, true).catch(() => []), D.listaPresenzeStudio(m0, ieri < m0 ? m0 : ieri).catch(() => []),
+    D.listaFatture().catch(() => []), D.listaPratiche().catch(() => []), caricaScadenze([anno - 1, anno, anno + 1]).catch(() => ({ tutte: [] }))]);
+  const cliPer = Object.fromEntries(clienti.map(c => [c.id, c])), mmDi = Object.fromEntries(clienti.map(c => [c.id, mandatiDi(c)]));
+  const tariffeUt = Object.fromEntries(utenti.filter(x => x.tariffa).map(x => [x.id, Number(x.tariffa)]));
+  const lav = regAnno.filter(r => r.tipo !== "nota" && (r.minuti || 0) > 0).map(r => ({ ...r, tf: tipoFatturazione(r),
+    mand: r.praticaId ? "pratica" : mmDi[r.clienteId] && !clienteSpeciale(cliPer[r.clienteId]) ? mandatoDiRegistrazione(r, mmDi[r.clienteId]) : "nonAttribuito" })).map(r => ({ ...r, tf: tfDiMandato(r.tf, r.mand) }));
+  // ore fatturabili del mese fino a ieri: nel mandato + extra + pratiche, sulle ore lavorate (presenza, o registrate se di più)
+  const mese = lav.filter(r => r.data >= m0 && r.data <= ieri), fattMin = mese.filter(r => r.tf !== "non").reduce((s, r) => s + r.minuti, 0);
+  const regMin = mese.reduce((s, r) => s + r.minuti, 0), presMin = presMese.filter(p => p.data <= ieri).reduce((s, p) => s + (p.minuti || 0), 0);
+  const baseMin = Math.max(regMin, presMin);
+  // budget dell'anno e fatturato (periodi dei mandati fatturati nell'anno)
+  let previsto = 0;
+  for (const c of clienti) { if (clienteSpeciale(c) || c.stato === "Cessato") continue; for (const [k] of TIPI_MANDATO) { const m = mmDi[c.id][k]; if (m.attivo && aForfait(m)) previsto += Number(m.budget) || 0; } }
+  const fatturato = fatture.filter(f => f.stato === "Fatturata" && f.mandato && String(f.periodo || "").startsWith(String(anno))).reduce((s, f) => s + (Number(f.importo) || 0), 0);
+  // da fatturare: periodi finiti (e onorari fissi a fine periodo), ore extra aperte, pratiche concluse
+  const per = periodiDaFatturare(clienti, fatture, sc.tutte || [], oggi).filter(x => !x.anticipo || (x.fisso && x.pronto)).reduce((s, x) => s + x.importo, 0);
+  const extraAperte = lav.filter(r => !r.fatturataIl && (r.tf === "extra" || (r.tf === "mandato" && (r.mand === "nonAttribuito" || !aForfait(mmDi[r.clienteId]?.[r.mand])))))
+    .reduce((s, r) => s + valoreFatturabile(r, mmDi[r.clienteId], tariffeUt), 0);
+  const minPrat = {}; lav.filter(r => r.praticaId).forEach(r => { minPrat[r.praticaId] = (minPrat[r.praticaId] || 0) + r.minuti; });
+  const tarCli = id => Number(mmDi[id]?.contabilita.tariffa) || TARIFFA;
+  const prat = pratiche.filter(p => p.fase === "Conclusa" && p.fatturazione?.modo !== "Non fatturare" && p.fatturazione?.stato !== "Fatturata")
+    .reduce((s, p) => s + importoPratica({ ...p, fatturazione: { ...p.fatturazione, tariffa: Number(p.fatturazione?.tariffa) || tarCli(p.clienteId) } }, minPrat[p.id] || 0), 0);
+  return { anno, oreFatt: baseMin ? Math.round(fattMin / baseMin * 100) : null, fattMin, baseMin, previsto, fatturato, daFatt: per + extraAperte + prat, extraAperte, incassare: null };
+}
+/** I quattro riquadri dei numeri chiave. */
+export function htmlKpi(k) {
+  return `<div class="kpi-dir">
+    <a class="kpi-b" href="#/direzione"><span class="tenue">Ore fatturabili · mese</span><strong>${k.oreFatt == null ? "–" : k.oreFatt + "%"}</strong><span class="tenue">${k.baseMin ? `${fmtDurata(k.fattMin)} su ${fmtDurata(k.baseMin)} lavorate` : "nessuna ora nel mese"}</span></a>
+    <a class="kpi-b" href="#/direzione"><span class="tenue">Fatturato / budget ${k.anno}</span><strong>${k.previsto ? Math.round(k.fatturato / k.previsto * 100) + "%" : "–"}</strong><span class="tenue">CHF ${chf(k.fatturato)} su ${chf(k.previsto)}</span></a>
+    <a class="kpi-b" href="#/fatturazione"><span class="tenue">Da fatturare</span><strong>CHF ${chf(k.daFatt)}</strong><span class="tenue">di cui ore extra ${chf(k.extraAperte)}</span></a>
+    <div class="kpi-b"><span class="tenue">Da incassare</span><strong>–</strong><span class="tenue">in arrivo con i dati di Quick Fin</span></div></div>`;
+}
+
+export async function vistaDirezione(el) {
   const admin = D.isAdmin(), fatt = D.puoFatturare(), u = D.utenteCorrente(), oggi = oggiISO();
   if (!admin || !chi) chi = admin ? (chi || "tutti") : u.uid;
   if (!fatt && scheda === "ricavi") scheda = "panoramica";
@@ -120,11 +159,11 @@ export async function vistaDashboard(el) {
   }
 
   const nomeChi = chi === "tutti" ? "Tutto lo studio" : (utenti.find(x => x.id === chi)?.nome || u.nome);
-  const SCHEDE = [["panoramica", "Panoramica"], ["persone", admin ? "Collaboratori" : "Le mie ore"], ...(fatt ? [["ricavi", "Ricavi e budget"]] : []), ["andamento", "Andamento"]];
+  const SCHEDE = [["panoramica", "Panoramica"], ["persone", admin ? "Collaboratori" : "Le mie ore"], ...(fatt ? [["ricavi", "Ricavi e budget"]] : []), ["andamento", "Andamento"], ["incassi", "Incassi e liquidità"]];
 
   el.innerHTML = `
   <div class="testata">
-    <div><h1>Dashboard</h1><div class="tenue">${e(nomeChi)} · ${e(P.etichetta)}${a >= oggi && da <= oggi ? ` · ore confrontate fino a ${e(fmtData(finora))}` : ""}</div></div>
+    <div><h1>Direzione</h1><div class="tenue">${e(nomeChi)} · ${e(P.etichetta)}${a >= oggi && da <= oggi ? ` · ore confrontate fino a ${e(fmtData(finora))}` : ""}</div></div>
     <div class="barra">
       <div class="segmenti" role="radiogroup" aria-label="Periodo">${PERIODI.map(([k, n]) => `<button type="button" role="radio" data-p="${k}" aria-checked="${k === periodo}">${n}</button>`).join("")}</div>
       <button class="btn" id="p-prec" aria-label="Periodo precedente">◀</button><span class="per-eti">${e(P.etichetta)}</span><button class="btn" id="p-succ" aria-label="Periodo successivo">▶</button>
@@ -133,6 +172,7 @@ export async function vistaDashboard(el) {
         ${utenti.map(x => `<option value="${e(x.id)}"${chi === x.id ? " selected" : ""}>${x.id === u.uid ? "Io (" + e(x.nome) + ")" : e(x.nome || x.id)}</option>`).join("")}</select>` : ""}
     </div>
   </div>
+  <div id="kpi-dir"><div class="kpi-dir"><div class="kpi-b"><span class="tenue">Carico i numeri chiave…</span></div></div></div>
   ${extra ? semafori(extra) : ""}
   <div class="schede schede-d" role="tablist">${SCHEDE.map(([k, n]) => `<button role="tab" aria-selected="${k === scheda}" data-s="${k}">${e(n)}</button>`).join("")}</div>
   <div id="corpo-d"></div>`;
@@ -141,7 +181,11 @@ export async function vistaDashboard(el) {
   if (scheda === "panoramica") corpo.innerHTML = htmlPanoramica();
   else if (scheda === "persone") corpo.innerHTML = htmlPersone();
   else if (scheda === "ricavi") corpo.innerHTML = htmlRicavi();
+  else if (scheda === "incassi") corpo.innerHTML = `<section class="pannello vuoto"><h2 style="font-size:16px">Incassi e liquidità</h2>
+    <p class="tenue">Qui arriveranno le fatture aperte per età (fino a 30, 60, 90 giorni e oltre) e la liquidità, dall'export settimanale di Quick Fin. Manca ancora un file di esempio.</p></section>`;
   else corpo.innerHTML = htmlAndamento();
+  // numeri chiave: dopo, per non rallentare la pagina
+  kpiDirezione().then(k => { const b = el.querySelector("#kpi-dir"); if (b) b.innerHTML = htmlKpi(k); }).catch(x => console.error(x));
 
   function htmlPanoramica() {
     const attr = tot.t.M + tot.t.X + tot.t.PR;
@@ -253,7 +297,7 @@ export async function vistaDashboard(el) {
   }
 
   // --- eventi ---
-  const ricarica = () => vistaDashboard(el);
+  const ricarica = () => vistaDirezione(el);
   el.querySelectorAll("[data-p]").forEach(b => b.addEventListener("click", () => { periodo = b.dataset.p; ricarica(); }));
   el.querySelector("#p-prec").addEventListener("click", () => { rif = spostaPeriodo(periodo, rif, -1); ricarica(); });
   el.querySelector("#p-succ").addEventListener("click", () => { rif = spostaPeriodo(periodo, rif, 1); ricarica(); });

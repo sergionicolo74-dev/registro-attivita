@@ -173,7 +173,8 @@ export async function vistaReport(el) {
     const righe = [];
     for (const c of clientiVeri) for (const [k, n] of TIPI_MANDATO) {
       const m = mmDi[c.id][k];
-      if (!m.attivo || !aForfait(m) || (fMand && fMand !== k)) continue;
+      // funzione, domiciliazione e intestazione sono compensi fissi: fuori dalla redditività
+      if (!m.attivo || !aForfait(m) || senzaOre(k) || (fMand && fMand !== k)) continue;
       // periodo: quello di fatturazione del mandato (es. trimestre per la contabilità trimestrale) o quello scelto
       const pf = periodo === "fatt" ? ultimoChiuso(freqMandato(k, m)) : null;
       const dentro = r => pf ? r.data >= pf.da && r.data <= pf.a && filtra(r) : nelPeriodo.includes(r);
@@ -188,7 +189,7 @@ export async function vistaReport(el) {
     const margine = tot.forf - tot.valore, esitoTot = esitoMandato(tot.forf, tot.minuti, tot.valore, 0).esito;
     const perTipo = TIPI_MANDATO.map(([k, n]) => { const l = righe.filter(r => r.k === k); return { k, n, forf: l.reduce((s, r) => s + r.forf, 0), valore: l.reduce((s, r) => s + r.valore, 0), minuti: l.reduce((s, r) => s + r.minuti, 0), perdita: l.filter(r => r.esito === "scaduto").length, num: l.length }; }).filter(x => x.num);
     righe.sort((x, y) => x.margine - y.margine);
-    return `<p class="tenue nota-d">${periodo === "fatt" ? "Ogni mandato è letto sul suo ultimo periodo di fatturazione chiuso (frequenza indicata nell'anagrafica del cliente): onorario del periodo = onorario annuo ÷ numero di periodi." : `Onorario del periodo = onorario annuo × ${periodo === "anno" ? "1" : periodo === "trimestre" ? "¼" : "1/12"}.`} Le ore impiegate (comprese le non fatturabili, escluse extra e pratiche) sono valutate alla tariffa concordata con il cliente o, se manca, a quella di chi ha lavorato (impostata in Utenti). Ore previste = onorario ÷ tariffa (CHF 150 se non concordata). Per la contabilità il confronto più affidabile è sull'anno, perché il lavoro di un trimestre si fa spesso nel trimestre dopo.</p>
+    return `<p class="tenue nota-d">${periodo === "fatt" ? "Solo contabilità e stipendi: funzione societaria, domiciliazione e intestazione fiduciaria sono compensi fissi e non entrano. Ogni mandato è letto sul suo ultimo periodo di fatturazione chiuso (frequenza indicata nell'anagrafica del cliente): onorario del periodo = onorario annuo ÷ numero di periodi." : `Solo contabilità e stipendi (funzione, domiciliazione e intestazione sono compensi fissi). Onorario del periodo = onorario annuo × ${periodo === "anno" ? "1" : periodo === "trimestre" ? "¼" : "1/12"}.`} Le ore impiegate (comprese le non fatturabili, escluse extra e pratiche) sono valutate alla tariffa concordata con il cliente o, se manca, a quella di chi ha lavorato (impostata in Utenti). Ore previste = onorario ÷ tariffa (CHF 150 se non concordata). Per la contabilità il confronto più affidabile è sull'anno, perché il lavoro di un trimestre si fa spesso nel trimestre dopo.</p>
     <div class="kpi-d" style="grid-template-columns:repeat(4,1fr)">
       <div class="kpi-c princ"><span class="tenue">Margine sugli onorari</span><strong class="${margine < 0 ? "neg" : ""}">CHF ${chf(margine)}</strong>${esitoTot ? stato(...ESITO[esitoTot]) : ""}</div>
       <div class="kpi-c"><span class="tenue">Onorari del periodo</span><strong>CHF ${chf(tot.forf)}</strong><span class="tenue">${righe.length} mandati a forfait</span></div>

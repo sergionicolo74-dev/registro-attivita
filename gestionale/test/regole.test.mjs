@@ -341,3 +341,21 @@ console.log("Test compiti superati");
   tst(R.senzaOre("funzione") && R.senzaOre("domiciliazione") && R.senzaOre("intestazione") && !R.senzaOre("contabilita") && !R.senzaOre("stipendi"), "senza ore previste: funzione, domiciliazione, intestazione");
   tst(R.tfDiMandato("mandato", "funzione") === "extra" && R.tfDiMandato("non", "domiciliazione") === "non" && R.tfDiMandato("mandato", "contabilita") === "mandato", "ore su funzione/domiciliazione fatturate come extra");
 }
+
+// pronto da fatturare
+{
+  const tst = (n, v) => { if (!v) { console.error("FALLITO", n); process.exitCode = 1; } else console.log("ok", n); };
+  const { fineDelPeriodo, lavoriDelPeriodo, prontoDaFatturare } = await import("../js/regole.js");
+  tst("fine periodo T4", fineDelPeriodo("2026-T4") === "2026-12-31");
+  tst("fine periodo mese", fineDelPeriodo("2026-02") === "2026-02-28");
+  tst("fine periodo S1", fineDelPeriodo("2026-S1") === "2026-06-30");
+  tst("fine periodo anno", fineDelPeriodo("2025") === "2025-12-31");
+  const p = { da: "2026-10-01", a: "2026-12-31" };
+  const sc = [{ servizio: "contabilita", periodo: "2026-T4", stato: "Fatto" }, { servizio: "iva", periodo: "2026-T4", stato: "Da fare" },
+    { servizio: "stipendi", periodo: "2026-10", stato: "Fatto" }, { servizio: "stipendi", periodo: "2026-11", stato: "Fatto" }, { servizio: "stipendi", periodo: "2026-12", stato: "Fatto" },
+    { servizio: "stipendi", periodo: "2026-09", stato: "Da fare" }, { servizio: "ivaRiconciliazione", periodo: "2026", stato: "Da fare" }];
+  tst("contabilità: contabilità + IVA del trimestre", lavoriDelPeriodo("contabilita", p, sc).length === 2);
+  tst("contabilità non pronta se manca IVA", !prontoDaFatturare("contabilita", p, sc, "2027-01-10").pronto);
+  tst("stipendi pronti con i 3 mesi chiusi", prontoDaFatturare("stipendi", p, sc, "2027-01-10").pronto && lavoriDelPeriodo("stipendi", p, sc).length === 3);
+  tst("domiciliazione: pronta a periodo finito", prontoDaFatturare("domiciliazione", { da: "2026-01-01", a: "2026-12-31" }, sc, "2027-01-02").pronto && !prontoDaFatturare("domiciliazione", { da: "2026-01-01", a: "2026-12-31" }, sc, "2026-12-08").pronto);
+}

@@ -5,7 +5,8 @@ import * as D from "./data.js";
 import { e, avviso, stato, selectCercabile } from "./ui.js";
 import { fmtData, fmtNum, oggiISO, aggiungiGiorni, mandatiDi, TIPI_MANDATO, NOME_MANDATO, freqMandato, periodiFatturazione, aForfait,
   tipoFatturazione, tfDiMandato, importoPratica, tariffaOra, clienteSpeciale, NOME_CATEGORIA, fuoriIva, totaliSpese,
-  minutiFatturabili, minutiStralciati, ivaCliente, IVA_NORMALE, parseData } from "./regole.js";
+  minutiFatturabili, minutiStralciati, ivaCliente, IVA_NORMALE, parseData, prontoDaFatturare } from "./regole.js";
+import { carica as caricaScadenze } from "./scadenziario.js";
 import { mandatoDiRegistrazione } from "./mandati.js";
 
 let cliSel = null;      // cliente aperto nel dettaglio
@@ -39,10 +40,38 @@ function condensa(testi) {
   return out.length > max ? `${out.slice(0, max).join("; ")}; e altre ${out.length - max} prestazioni` : out.join("; ");
 }
 
+/**
+ * Periodi di onorario da fatturare (finiti) e il primo in anticipo per ogni mandato a forfait.
+ * Ognuno dice se è pronto: lavori del periodo chiusi nello Scadenziario (contabilità + IVA, stipendi mensili).
+ */
+export function periodiDaFatturare(clienti, fatture, scadenze, oggi) {
+  const fattPer = new Set(fatture.filter(f => f.stato === "Fatturata").map(f => f.id)), anno = +oggi.slice(0, 4), out = [];
+  const scadPer = {}; scadenze.forEach(o => { (scadPer[o.clienteId] ||= new Map()).set(o.id, o); });
+  for (const c of clienti) {
+    if (clienteSpeciale(c) || c.stato === "Cessato") continue;
+    const mm = mandatiDi(c), sc = [...(scadPer[c.id]?.values() || [])];
+    for (const [k] of TIPI_MANDATO) {
+      const m = mm[k]; if (!m.attivo || !aForfait(m)) continue;
+      let unAnticipo = false;   // in anticipo si propone solo il primo periodo non ancora fatturato
+      for (const y of [anno - 1, anno, anno + 1]) for (const p of periodiFatturazione(freqMandato(k, m), y)) {
+        const id = `${c.id}_${k}_${p.periodo}`;
+        // periodo finito = da fatturare; periodo in corso (o che inizia entro 31 giorni) = si può fatturare in anticipo
+        const anticipo = p.a >= oggi;
+        if (fattPer.has(id) || p.a < "2026-01-01" || (anticipo && (unAnticipo || p.da > aggiungiGiorni(oggi, 31)))) continue;
+        if (anticipo) unAnticipo = true;
+        out.push({ id, clienteId: c.id, k, p, importo: r2(Number(m.budget) * p.quota), anticipo, ...prontoDaFatturare(k, p, sc, oggi) });
+      }
+    }
+  }
+  return out;
+}
+
 /** Carica e prepara tutti i dati aperti. */
 async function carica() {
-  const [clienti, utenti, reg, fatture, pratiche, spese] = await Promise.all([D.listaClienti(), D.listaUtenti().catch(() => []),
-    D.listaRegistrazioniPeriodo("2000-01-01", "2999-12-31", true), D.listaFatture().catch(() => []), D.listaPratiche().catch(() => []), D.listaSpese().catch(() => [])]);
+  const annoC = +oggiISO().slice(0, 4);
+  const [clienti, utenti, reg, fatture, pratiche, spese, sc] = await Promise.all([D.listaClienti(), D.listaUtenti().catch(() => []),
+    D.listaRegistrazioniPeriodo("2000-01-01", "2999-12-31", true), D.listaFatture().catch(() => []), D.listaPratiche().catch(() => []), D.listaSpese().catch(() => []),
+    caricaScadenze([annoC - 1, annoC, annoC + 1]).catch(() => ({ tutte: [] }))]);
   const cliPer = Object.fromEntries(clienti.map(c => [c.id, c]));
   const mmDi = Object.fromEntries(clienti.map(c => [c.id, mandatiDi(c)]));
   const tariffeUt = Object.fromEntries(utenti.filter(x => x.tariffa).map(x => [x.id, Number(x.tariffa)]));
@@ -61,23 +90,8 @@ async function carica() {
   // ore nel mandato di un periodo già fatturato (anche in anticipo): sono coperte dall'onorario, non restano aperte
   const periodoDi = (c, k, data) => { const m = mmDi[c]?.[k]; if (!m || !aForfait(m)) return null; const p = periodiFatturazione(freqMandato(k, m), +data.slice(0, 4)).find(x => data >= x.da && data <= x.a); return p ? `${c}_${k}_${p.periodo}` : null; };
   const aperte = lavoro.filter(r => !r.fatturataIl && !((r.gruppo === "mandato" || r.gruppo === "non") && fattPer.has(periodoDi(r.clienteId, r.mand, r.data))));
-  const forfait = [];
-  for (const c of clienti) {
-    if (clienteSpeciale(c) || c.stato === "Cessato") continue;
-    for (const [k] of TIPI_MANDATO) {
-      const m = mmDi[c.id][k]; if (!m.attivo || !aForfait(m)) continue;
-      let unAnticipo = false;   // in anticipo si propone solo il primo periodo non ancora fatturato
-      for (const y of [anno - 1, anno, anno + 1]) for (const p of periodiFatturazione(freqMandato(k, m), y)) {
-        const id = `${c.id}_${k}_${p.periodo}`;
-        // periodo finito = da fatturare; periodo in corso (o che inizia entro 31 giorni) = si può fatturare in anticipo
-        const anticipo = p.a >= oggi;
-        if (fattPer.has(id) || p.a < "2026-01-01" || (anticipo && (unAnticipo || p.da > aggiungiGiorni(oggi, 31)))) continue;
-        if (anticipo) unAnticipo = true;
-        const ids = aperte.filter(r => r.clienteId === c.id && r.mand === k && (r.gruppo === "mandato" || r.gruppo === "non") && r.data >= p.da && r.data <= p.a).map(r => r.id);
-        forfait.push({ id, clienteId: c.id, k, p, importo: r2(Number(m.budget) * p.quota), ids, anticipo });
-      }
-    }
-  }
+  const forfait = periodiDaFatturare(clienti, fatture, sc.tutte || [], oggi).map(x => ({ ...x,
+    ids: aperte.filter(r => r.clienteId === x.clienteId && r.mand === x.k && (r.gruppo === "mandato" || r.gruppo === "non") && r.data >= x.p.da && r.data <= x.p.a).map(r => r.id) }));
   const minPrat = {}; lavoro.filter(r => r.praticaId).forEach(r => { minPrat[r.praticaId] = (minPrat[r.praticaId] || 0) + r.fatt; });
   const pratDaFatt = pratiche.filter(p => p.fase === "Conclusa" && p.fatturazione?.modo !== "Non fatturare" && p.fatturazione?.stato !== "Fatturata" && cliPer[p.clienteId])
     .map(p => ({ ...p, importo: importoPratica({ ...p, fatturazione: { ...p.fatturazione, tariffa: Number(p.fatturazione?.tariffa) || Number(mmDi[p.clienteId]?.contabilita.tariffa) || 150 } }, minPrat[p.id] || 0) }));
@@ -104,7 +118,7 @@ export async function vistaFatturazione(el) {
 // ---------- elenco dei clienti ----------
 function elenco(el, d) {
   const perCli = {};
-  const voce = id => perCli[id] ||= { id, extra: 0, extraF: 0, chf: 0, pratica: 0, mandato: 0, forf: 0, prat: 0, spese: 0, piuVecchia: "9999" };
+  const voce = id => perCli[id] ||= { id, extra: 0, extraF: 0, chf: 0, pratica: 0, mandato: 0, forf: 0, prat: 0, spese: 0, piuVecchia: "9999", pronti: [], inCorso: 0 };
   d.aperte.forEach(r => {
     if (r.gruppo === "non") return;
     const v = voce(r.clienteId);
@@ -112,7 +126,7 @@ function elenco(el, d) {
     if (r.gruppo === "extra") { v.extraF += r.fatt; v.chf += r.fatt / 60 * r.tariffa; }
     if (r.data < v.piuVecchia) v.piuVecchia = r.data;
   });
-  d.forfait.filter(x => !x.anticipo).forEach(x => { voce(x.clienteId).forf += x.importo; });
+  d.forfait.filter(x => !x.anticipo).forEach(x => { const v = voce(x.clienteId); v.forf += x.importo; if (x.pronto) v.pronti.push(x); else v.inCorso++; });
   d.pratDaFatt.forEach(p => { voce(p.clienteId).prat += p.importo; });
   d.speseAperte.forEach(x => { voce(x.clienteId).spese += Number(x.importo) || 0; });
   const bozzaDi = Object.fromEntries(d.bozze.map(b => [b.clienteId, b]));
@@ -120,7 +134,8 @@ function elenco(el, d) {
   const q = cerca.trim().toLowerCase();
   const righe = Object.values(perCli).map(v => ({ ...v, minAperti: v.extra + v.pratica + v.mandato, daFatt: r2(v.chf) + v.forf + v.prat + v.spese }))
     .filter(v => !q || nomeCli(v.id).toLowerCase().includes(q))
-    .sort((a, b) => b.minAperti - a.minAperti || b.daFatt - a.daFatt);
+    .sort((a, b) => (b.pronti.length > 0) - (a.pronti.length > 0) || b.minAperti - a.minAperti || b.daFatt - a.daFatt);
+  const nPronti = righe.filter(v => v.pronti.length).length;
   const T = righe.reduce((t, v) => { for (const k of ["extra", "extraF", "chf", "pratica", "mandato", "forf", "prat", "spese", "minAperti", "daFatt"]) t[k] += v[k]; return t; },
     { extra: 0, extraF: 0, chf: 0, pratica: 0, mandato: 0, forf: 0, prat: 0, spese: 0, minAperti: 0, daFatt: 0 });
   const stralcio = d.stralciAnno.reduce((s, r) => s + r.strac, 0);
@@ -130,6 +145,7 @@ function elenco(el, d) {
     <div class="barra"><input type="search" id="cerca-f" placeholder="Cerca cliente" value="${e(cerca)}" aria-label="Cerca cliente">
       <select id="apri-cli" aria-label="Apri un cliente (anche senza nulla di aperto, per acconti o fatture anticipate)"><option value="">Apri un cliente…</option>${d.clienti.filter(c => !clienteSpeciale(c) && c.stato !== "Cessato").sort((a, b) => (a.codice || "").localeCompare(b.codice || "")).map(c => `<option value="${e(c.id)}">${e(c.codice)} · ${e(c.ragioneSociale)}</option>`).join("")}</select></div></div>
   <div class="kpi-mini">
+    <div class="kpi-b"><span class="tenue">Pronti da fatturare</span><strong>${nPronti}</strong><span class="tenue">${nPronti === 1 ? "cliente" : "clienti"} con i lavori chiusi</span></div>
     <div class="kpi-b"><span class="tenue">Tempo aperto</span><strong>${min(T.minAperti)}</strong><span class="tenue">${hh(T.minAperti)}</span></div>
     <div class="kpi-b"><span class="tenue">Extra e a ore</span><strong>${min(T.extra)}</strong><span class="tenue">da fatturare ${min(T.extraF)} · CHF ${fmtNum(r2(T.chf))}</span></div>
     <div class="kpi-b"><span class="tenue">Pratiche</span><strong>${min(T.pratica)}</strong><span class="tenue">concluse CHF ${fmtNum(T.prat)}</span></div>
@@ -140,19 +156,20 @@ function elenco(el, d) {
   </div>
   <div class="pannello" style="padding:0"><div class="scorri"><table class="tabella fatt-el"><thead><tr><th>Cliente</th>
     <th class="num">Minuti aperti</th><th class="num">Extra</th><th class="num">Pratiche</th><th class="num">Nel mandato</th>
-    <th class="num">CHF da fatturare</th><th>Dal</th><th></th></tr></thead><tbody>
+    <th class="num">CHF da fatturare</th><th>Dal</th><th>Onorari</th><th></th></tr></thead><tbody>
     ${righe.map(v => `<tr data-cli="${e(v.id)}" tabindex="0"><td><a href="#" data-apri="${e(v.id)}">${e(nomeCli(v.id))}</a></td>
       <td class="num"><strong>${min(v.minAperti)}</strong></td><td class="num">${v.extra ? min(v.extra) : "–"}</td><td class="num">${v.pratica ? min(v.pratica) : "–"}</td>
       <td class="num">${v.mandato ? min(v.mandato) : "–"}</td><td class="num">${v.daFatt ? fmtNum(r2(v.daFatt)) : "–"}</td>
       <td style="white-space:nowrap">${v.piuVecchia < "9999" ? e(fmtData(v.piuVecchia)) : ""}</td>
-      <td>${bozzaDi[v.id] ? stato("info", "Bozza pronta") : ""}</td></tr>`).join("") || '<tr><td colspan="8" class="vuoto">Niente da fatturare.</td></tr>'}
-  </tbody><tfoot><tr><td>Totale</td><td class="num">${min(T.minAperti)}</td><td class="num">${min(T.extra)}</td><td class="num">${min(T.pratica)}</td><td class="num">${min(T.mandato)}</td><td class="num">${fmtNum(r2(T.daFatt))}</td><td></td><td></td></tr></tfoot></table></div></div>
+      <td>${v.pronti.length ? stato("ok", `Pronto da fatturare: ${[...new Set(v.pronti.map(x => x.p.etichetta))].join(", ")}`) : v.inCorso ? stato("neutro", "Lavori del periodo in corso") : ""}</td>
+      <td>${bozzaDi[v.id] ? stato("info", "Bozza pronta") : ""}</td></tr>`).join("") || '<tr><td colspan="9" class="vuoto">Niente da fatturare.</td></tr>'}
+  </tbody><tfoot><tr><td>Totale</td><td class="num">${min(T.minAperti)}</td><td class="num">${min(T.extra)}</td><td class="num">${min(T.pratica)}</td><td class="num">${min(T.mandato)}</td><td class="num">${fmtNum(r2(T.daFatt))}</td><td></td><td></td><td></td></tr></tfoot></table></div></div>
   ${d.emesse.length ? `<section class="pannello" style="margin-top:16px"><div class="testa-d"><h2>Fatture emesse</h2><span class="tenue" style="font-size:13px">le ultime ${Math.min(d.emesse.length, 30)}${D.isAdmin() ? " · solo l'amministratore può annullarle" : ""}</span></div>
     <div class="scorri"><table class="tabella"><thead><tr><th>Numero</th><th>Data</th><th>Cliente</th><th class="num">Totale CHF</th><th>Emessa da</th><th></th></tr></thead><tbody>
     ${d.emesse.slice(0, 30).map(f => `<tr><td>${e(f.numero || "")}</td><td>${e(fmtData(f.fatturataIl))}</td><td>${d.cliPer[f.clienteId] ? e(nomeCli(f.clienteId)) : "–"}</td><td class="num">${fmtNum(f.totale || 0)}</td><td>${e(f.fatturataDa || "")}</td>
       <td style="white-space:nowrap"><button class="btn piccolo" data-ristampa="${e(f.id)}">👁 Vedi</button>${D.isAdmin() ? ` <button class="btn piccolo" data-annulla="${e(f.id)}">Annulla fattura</button>` : ""}</td></tr>`).join("")}
     </tbody></table></div></section>` : ""}
-  <p class="tenue" style="font-size:13px;margin-top:8px">Ordinati dal cliente con più minuti aperti. "CHF da fatturare" = ore extra (minuti da fatturare × tariffa) + onorari dei periodi già finiti + pratiche concluse + spese. Clic sul cliente per il dettaglio.</p>`;
+  <p class="tenue" style="font-size:13px;margin-top:8px">Prima i clienti pronti da fatturare (lavori del periodo chiusi nello Scadenziario: contabilità e IVA, i mesi degli stipendi), poi quelli con più minuti aperti. "CHF da fatturare" = ore extra (minuti da fatturare × tariffa) + onorari dei periodi già finiti + pratiche concluse + spese. Clic sul cliente per il dettaglio.</p>`;
   let t;
   el.querySelector("#cerca-f").addEventListener("input", ev => { clearTimeout(t); t = setTimeout(() => { cerca = ev.target.value; elenco(el, d); const c = el.querySelector("#cerca-f"); c.focus(); c.setSelectionRange(c.value.length, c.value.length); }, 250); });
   const apri = id => { cliSel = id; dettaglio(el, d); window.scrollTo(0, 0); };
@@ -178,6 +195,8 @@ function dettaglio(el, d) {
   const bozza = d.bozze.find(b => b.clienteId === c.id);
   const nomePrat = d.titoloPrat;
   const iva = ivaCliente(c);
+  // ore extra aperte su un mandato (da fatturare a parte, accanto all'onorario)
+  const extraDi = k => righe.filter(r => r.gruppo === "extra" && !r.praticaId && r.mand === k).reduce((t, r) => ({ min: t.min + r.fatt, chf: t.chf + r.fatt / 60 * r.tariffa }), { min: 0, chf: 0 });
 
   const rigaReg = (r, conSel) => {
     const rett = r.rett;
@@ -212,7 +231,10 @@ function dettaglio(el, d) {
   <p class="tenue" style="font-size:13px;margin:0 0 10px">I minuti inseriti dai collaboratori non cambiano. In <strong>Da fatturare</strong> scrivi quanti minuti vanno in fattura: la differenza diventa tempo non fatturato. Con <strong>Tipo</strong> sposti una riga (es. da Extra a Nel mandato o Non fatturabile). Si salva da solo.</p>
   <section class="pannello sez-f"><div class="testa-d"><h2>Onorari, acconti, pratiche concluse e spese</h2><span class="tenue" style="font-size:13px">Il periodo di ogni onorario segue la fatturazione del mandato in anagrafica</span></div>
     <div class="scorri"><table class="tabella"><tbody>
-    ${forf.map(x => `<tr${x.anticipo ? ' class="anticipo-f"' : ""}><td><input type="checkbox" class="sel-x" data-tipo="forf" data-id="${e(x.id)}"${x.anticipo ? "" : " checked"} aria-label="In fattura"></td><td>Onorario ${e(NOME_MANDATO[x.k])}</td><td>${e(x.p.etichetta)} <span class="tenue">(${e(fmtData(x.p.da))}–${e(fmtData(x.p.a))})</span>${x.anticipo ? ` ${stato("info", "in anticipo")}` : ""}</td><td class="num">${x.ids.length ? `${x.ids.length} registrazioni ${x.anticipo ? "finora" : "da chiudere"}` : ""}</td><td class="num">CHF ${fmtNum(x.importo)}</td></tr>`).join("")}
+    ${forf.map(x => { const ex = extraDi(x.k); return `<tr${x.anticipo ? ' class="anticipo-f"' : ""}><td><input type="checkbox" class="sel-x" data-tipo="forf" data-id="${e(x.id)}"${!x.anticipo && x.pronto ? " checked" : ""} aria-label="In fattura"></td><td>Onorario ${e(NOME_MANDATO[x.k])}</td><td>${e(x.p.etichetta)} <span class="tenue">(${e(fmtData(x.p.da))}–${e(fmtData(x.p.a))})</span>
+      ${x.anticipo ? ` ${stato("info", "in anticipo")}` : x.pronto ? ` ${stato("ok", "Pronto da fatturare")}` : ` ${stato("urgente", "Lavori non ancora chiusi")}`}
+      ${x.lavori.length ? `<div class="tenue" style="font-size:12px">${x.lavori.map(o => `${o.stato === "Fatto" || o.stato === "Non dovuto" ? "✓" : "○"} ${e(o.etichetta)}`).join(" · ")}</div>` : ""}
+      ${ex.min ? `<div style="font-size:12px">+ ${min(ex.min)} extra su questo mandato da fatturare a parte (CHF ${fmtNum(r2(ex.chf))}): vedi "Extra e a ore"</div>` : ""}</td><td class="num">${x.ids.length ? `${x.ids.length} registrazioni ${x.anticipo ? "finora" : "da chiudere"}` : ""}</td><td class="num">CHF ${fmtNum(x.importo)}</td></tr>`; }).join("")}
     ${acc.map(f => `<tr><td><input type="checkbox" class="sel-x" data-tipo="acc" data-id="${e(f.id)}" aria-label="Deduci in fattura"></td><td>Deduzione acconto ${stato("urgente", "da dedurre")}</td><td>Fattura ${e(f.numero || "")} del ${e(fmtData(f.fatturataIl))}${(f.righe || []).filter(x => x.cat === "acconti").map(x => ` – ${e(x.testo)}`).join("")}</td><td></td><td class="num neg">CHF −${fmtNum(f.accontoTot)}</td></tr>`).join("")}
     ${prat.map(p => `<tr><td><input type="checkbox" class="sel-x" data-tipo="prat" data-id="${e(p.id)}" checked aria-label="In fattura"></td><td>Pratica conclusa</td><td>${e(p.titolo)}</td><td class="num">${e(p.fatturazione?.modo || "")}</td><td class="num">CHF ${fmtNum(p.importo)}</td></tr>`).join("")}
     ${spese.map(x => `<tr><td><input type="checkbox" class="sel-x" data-tipo="spesa" data-id="${e(x.id)}" checked aria-label="In fattura"></td><td>Spesa ${e(fmtData(x.data))}</td><td>${e(NOME_CATEGORIA[x.categoria] || "")}${x.descrizione ? " – " + e(x.descrizione) : ""}${fuoriIva(x) ? ' <span class="tenue">(fuori IVA)</span>' : ""}</td><td></td><td class="num">CHF ${fmtNum(x.importo)}</td></tr>`).join("")}

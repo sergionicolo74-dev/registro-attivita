@@ -7,6 +7,7 @@ import { oggiISO, aggiungiGiorni, giorniA, fmtData, aperto, praticaAperta, chius
 import { carica as caricaScadenze } from "./scadenziario.js";
 import { avvisiDi } from "./avvisi.js";
 import { apriPanoramica } from "./presenze.js";
+import { periodiDaFatturare } from "./fatturazione.js";
 
 const MAX = 5;               // voci mostrate (le più gravi)
 const GIORNI_FERMA = 7;      // back office: pratica senza movimenti da tanti giorni = ferma
@@ -21,7 +22,7 @@ async function raccogli() {
   const u = D.utenteCorrente(), admin = D.isAdmin(), oggi = oggiISO(), anno = +oggi.slice(0, 4);
   const [compiti, pratiche, clienti, sc, profilo, utenti] = await Promise.all([
     D.listaCompiti().catch(() => []), D.listaPratiche().catch(() => []), D.listaClienti().catch(() => []),
-    caricaScadenze([anno - 1, anno]).catch(() => ({ tutte: [] })), D.leggiProfilo(u.uid).catch(() => ({})), D.listaUtenti().catch(() => [])]);
+    caricaScadenze([anno - 1, anno, anno + 1]).catch(() => ({ tutte: [] })), D.leggiProfilo(u.uid).catch(() => ({})), D.listaUtenti().catch(() => [])]);
   const nomeCli = Object.fromEntries(clienti.map(c => [c.id, `${c.codice} ${c.ragioneSociale}`]));
   const nomeUt = Object.fromEntries(utenti.map(x => [x.id, x.nome || x.id]));
   const voci = [];   // { liv, g, tipo, testo, sotto, link, uid }
@@ -81,7 +82,13 @@ async function raccogli() {
     const res = await Promise.all(utenti.filter(x => x.attivo !== false && x.ruolo && x.id !== u.uid).map(async x => [x, await avvisiDi(x.id, x, { reg: regA, vacanze: vac }).catch(() => null)]));
     presDaSist = res.filter(([, a]) => a && (a.mancanti.length || a.buchi.length)).map(([x]) => x.nome || x.id);
   }
-  return { presDaSist, mie, nuovi, aiuto, solleciti, av, fermi, studio, nome: u.nome, oggi };
+  // chi fattura: clienti con i lavori del periodo chiusi nello Scadenziario, pronti da fatturare
+  let pronti = 0;
+  if (D.puoFatturare()) {
+    const fatture = await D.listaFatture().catch(() => []);
+    pronti = new Set(periodiDaFatturare(clienti, fatture, sc.tutte || [], oggi).filter(x => !x.anticipo && x.pronto).map(x => x.clienteId)).size;
+  }
+  return { pronti, presDaSist, mie, nuovi, aiuto, solleciti, av, fermi, studio, nome: u.nome, oggi };
 }
 
 /** Situazione di una pratica aperta: motivi di attenzione (termine, controllo, ferma, non avviata). */
@@ -117,7 +124,7 @@ export async function controllaAttenzione(forza = false) {
   const chiave = `attenzione-${D.utenteCorrente().uid}`;
   let visto = {};
   try { visto = JSON.parse(localStorage.getItem(chiave) || "{}"); } catch (_) {}
-  const qualcosa = r.mie.length || r.fermi.length || r.studio.length;
+  const qualcosa = r.mie.length || r.fermi.length || r.studio.length || r.pronti;
   if (!forza && (!qualcosa || (visto.giorno === r.oggi && visto.scaduti === scaduti))) return;
   apri(r, () => { try { localStorage.setItem(chiave, JSON.stringify({ giorno: r.oggi, scaduti })); } catch (_) {} });
 }
@@ -146,6 +153,7 @@ function apri(r, segnaVisto) {
     ${r.mie.length > MAX ? `<p class="tenue" style="font-size:13px">e altre ${r.mie.length - MAX} voci meno urgenti</p>` : ""}
     ${r.fermi.length ? `<div class="att-gruppo liv1"><h3>Pratiche e compiti fermi <span>${r.fermi.length}</span></h3><ul>${r.fermi.slice(0, MAX).map(v => voce({ ...v, tipo: "Back office" })).join("")}</ul></div>` : ""}
     ${r.studio.length ? `<div class="att-gruppo"><h3>Nello studio</h3><ul class="att-studio">${r.studio.map(x => `<li><strong>${e(x.nome)}</strong>: ${[x.scaduti && `${x.scaduti} ${x.scaduti === 1 ? "termine scaduto" : "termini scaduti"}`, x.vicini && `${x.vicini} in scadenza oggi o domani`].filter(Boolean).join(" · ")}</li>`).join("")}</ul></div>` : ""}
+    ${r.pronti ? `<p class="att-info"><strong>${r.pronti} ${r.pronti === 1 ? "cliente pronto" : "clienti pronti"} da fatturare</strong>: i lavori del periodo sono chiusi nello Scadenziario · <a href="#/fatturazione" data-chiudi>apri Fatturazione</a></p>` : ""}
     ${r.presDaSist.length ? `<p class="att-info">Presenze o ore da sistemare: ${e(r.presDaSist.join(", "))} · <button type="button" class="link" id="att-pres">vedi in Presenze</button></p>` : ""}
     ${info.length ? `<p class="att-info">${info.map(e).join(" · ")}</p>` : ""}
     <div class="azioni"><a class="btn" href="#/compiti" data-chiudi>Apri i compiti</a><button type="button" class="btn primario" id="att-ok">Ho visto</button></div></div>`;

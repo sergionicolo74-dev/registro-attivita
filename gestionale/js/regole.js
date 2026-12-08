@@ -691,3 +691,28 @@ export function tipoPraticaDa(testo) {
     ["imposta preventiva", "Rimborso imposta preventiva"], ["estratto", "Estratto conto individuale AVS"], ["affiliaz", "Affiliazione AVS"]];
   return regole.find(([k]) => t.includes(k))?.[1] || "Altro";
 }
+
+// ---------- Pronto da fatturare: i lavori del mandato chiusi nello Scadenziario ----------
+/** Ultimo giorno del periodo di una scadenza ("2026-T4", "2026-11", "2026-S2", "2026"). */
+export function fineDelPeriodo(per) {
+  const y = +String(per).slice(0, 4), r = String(per).slice(5), ultimo = (yy, m) => new Date(Date.UTC(yy, m, 0)).toISOString().slice(0, 10);
+  if (!r) return `${y}-12-31`;
+  if (r[0] === "T") return ultimo(y, +r.slice(1) * 3);
+  if (r[0] === "S") return ultimo(y, +r.slice(1) * 6);
+  if (r[0] === "B") return ultimo(y, +r.slice(1) * 2);
+  return ultimo(y, +r);
+}
+/** Scadenze che devono essere chiuse per fatturare un periodo di un mandato: contabilità e IVA per la contabilità, stipendi mensili per gli stipendi. */
+const LAVORI_MANDATO = { contabilita: ["contabilita", "iva"], stipendi: ["stipendi"] };
+export function lavoriDelPeriodo(k, p, scadenzeCli) {
+  const tipi = LAVORI_MANDATO[k]; if (!tipi) return [];
+  return scadenzeCli.filter(o => tipi.includes(o.servizio)).filter(o => { const f = fineDelPeriodo(o.periodo); return f >= p.da && f <= p.a; })
+    .sort((a, b) => fineDelPeriodo(a.periodo).localeCompare(fineDelPeriodo(b.periodo)) || a.servizio.localeCompare(b.servizio));
+}
+/** Stato di un periodo da fatturare: pronto quando tutti i lavori collegati sono Fatto / Non dovuto (senza lavori collegati: quando il periodo è finito). */
+export function prontoDaFatturare(k, p, scadenzeCli, oggi) {
+  // le scadenze di prima dell'avvio dello scadenziario (non salvate) contano come chiuse
+  const lavori = lavoriDelPeriodo(k, p, scadenzeCli).map(o => !chiusa(o) && o.data && o.data < INIZIO_SCADENZIARIO && !o.salvato ? { ...o, stato: "Fatto", prima: true } : o);
+  const mancano = lavori.filter(o => !chiusa(o));
+  return { lavori, mancano, pronto: lavori.length ? !mancano.length : p.a < oggi };
+}

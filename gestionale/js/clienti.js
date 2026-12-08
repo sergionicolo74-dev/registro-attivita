@@ -66,7 +66,7 @@ export async function vistaClienti(el) {
           <option value="funzione">Con funzione societaria</option><option value="domiciliazione">Con domiciliazione</option><option value="intestazione">Con intestazione fiduciaria</option>
           <option value="pf">Persone fisiche</option><option value="soc">Società</option>
         </select>
-        ${D.isAdmin() ? '<button class="btn" id="esporta-xls" title="Codice, ragione sociale e IDI dei clienti attivi e sospesi">⬇ Excel</button><button class="btn" id="esporta-csv" title="CSV per il programma delle cartelle: codice;nome;varianti;npa">⬇ CSV</button>' : ""}
+        ${D.isAdmin() ? '<button class="btn" id="esporta-xls" title="Codice, ragione sociale e IDI dei clienti attivi e sospesi">⬇ Excel</button><button class="btn" id="esporta-csv" title="CSV per il programma delle cartelle: codice;nome;varianti;npa;nazione">⬇ CSV</button>' : ""}
         ${D.isAdmin() ? '<button class="btn" id="nuovo-pf">Nuova persona fisica</button><button class="btn primario" id="nuovo">Nuova società</button>' : ""}
       </div>
     </div>
@@ -128,7 +128,7 @@ export async function vistaClienti(el) {
     ws["!cols"] = [{ wch: 8 }, { wch: 45 }, { wch: 18 }];
     const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, "Clienti"); XLSX.writeFile(wb, nomeFile("xlsx"));
   });
-  // CSV nel formato del programma delle cartelle: codice;nome;varianti del nome (separate da |);npa — UTF-8 senza BOM
+  // CSV nel formato del programma delle cartelle: codice;nome;varianti del nome (separate da |);npa;nazione — UTF-8 senza BOM
   el.querySelector("#esporta-csv")?.addEventListener("click", () => {
     // senza accenti e lettere speciali (Nicolò → Nicolo, Zürich → Zurich, Straße → Strasse), per i nomi delle cartelle
     const LETTERE = { ß: "ss", æ: "ae", Æ: "AE", œ: "oe", Œ: "OE", ø: "o", Ø: "O", đ: "d", Đ: "D", ł: "l", Ł: "L", "’": "'", "‘": "'", "“": '"', "”": '"', "–": "-", "—": "-" };
@@ -137,9 +137,9 @@ export async function vistaClienti(el) {
     const righe = clienti.filter(c => !clienteSpeciale(c) && c.stato !== "Cessato").sort((a, b) => (a.codice || "").localeCompare(b.codice || "")).map(c => {
       const nome = pulito(c.ragioneSociale);
       const varianti = [...new Set([...(c.aliasNomi || []), c.nomePrecedente].map(pulito).filter(v => v && v.toLowerCase() !== nome.toLowerCase()))];
-      return [pulito(c.codice), nome, varianti.join("|"), pulito(c.npa)];
+      return [pulito(c.codice), nome, varianti.join("|"), pulito(c.npa), pulito(c.nazione || "Svizzera")];
     });
-    const testo = [["codice", "nome", "varianti", "npa"], ...righe].map(r => r.join(";")).join("\n") + "\n";
+    const testo = [["codice", "nome", "varianti", "npa", "nazione"], ...righe].map(r => r.join(";")).join("\n") + "\n";
     const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([testo], { type: "text/csv;charset=utf-8" })); a.download = "clienti.csv"; a.click();
   });
   el.querySelector("#nuovo-pf")?.addEventListener("click", () => nuovo(true));

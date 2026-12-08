@@ -76,8 +76,9 @@ CSV (`clienti.csv`, per il programma che crea le cartelle; va sul server accanto
 | nome | ragione sociale, o cognome e nome | Esempio Uno SA |
 | varianti | altri nomi con cui il cliente compare (nomi precedenti, varianti), separati da \| ; vuoto se nessuno | Esempio 1 SA\|Esempio Uno AG |
 | npa | NPA della sede o del domicilio; vuoto se manca | 6900 |
+| nazione | nazione dell'indirizzo; Svizzera se non indicata | Svizzera |
 
-Le varianti vengono dai nomi precedenti salvati nella scheda (importazione o cambio di ragione sociale). Il file modello è "Modello elenco clienti (CSV)" in questo progetto.
+Nomi e varianti sono senza accenti né lettere speciali (Nicolò → Nicolo, Zürich → Zurich). Le varianti vengono dai nomi precedenti salvati nella scheda (importazione o cambio di ragione sociale). Il file modello è "Modello elenco clienti (CSV)" in questo progetto.
 
 **Altri export:** Report → "Onorari mandati (Excel)"; Presenze → "Esporta anno (CSV)"; Fatturazione → "Vedi la fattura" e "Rapporto delle prestazioni" (stampabili in PDF con Ctrl+P).
 

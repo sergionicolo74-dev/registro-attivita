@@ -245,7 +245,7 @@ export function urgenzaCompito(k, oggi = new Date()) {
 // Le scadenze non si inseriscono a mano: si ricavano dai servizi del cliente con le regole qui sotto.
 // Nel database si salva solo lo stato di ognuna (fatto, prorogato…), con id = cliente_servizio_periodo.
 export const SERVIZI_SCADENZE = [
-  ["contabilita", "Contabilità"], ["iva", "IVA"], ["ivaRiconciliazione", "Riconciliazione IVA"], ["stipendi", "Stipendi"],
+  ["contabilita", "Contabilità"], ["iva", "IVA"], ["ivaRiconciliazione", "Ric. IVA"], ["stipendi", "Stipendi"],
   ["ifTrimestrale", "IF trimestrale"], ["ifAnnuale", "IF conguaglio"], ["avsLainfIpg", "AVS / LAINF / IPG"], ["lpp", "LPP"],
   ["dichiarazione", "Dichiarazione fiscale"], ["assemblea", "Assemblea ordinaria"], ["revisione", "Revisione"], ["kyc", "Revisione KYC"]
 ];

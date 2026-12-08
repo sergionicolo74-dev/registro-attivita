@@ -743,3 +743,4 @@ a.kpi-b:hover { border-color: var(--inchiostro); }
 .legenda-h { display: flex; flex-wrap: wrap; gap: 14px; font-size: 12px; color: var(--tenue); margin-top: 8px; align-items: center; }
 .legenda-h i { display: inline-block; width: 10px; height: 10px; margin-right: 4px; vertical-align: -1px; border-radius: 2px; }
 .legenda-h i.gg-pres-l { height: 0; border-top: 2px dashed #1A1A18; width: 14px; border-radius: 0; }
+.gg.festivo .gg-col { background: repeating-linear-gradient(45deg, #F4F2EE 0 6px, #E8E5DE 6px 12px); } .gg.festivo .gg-num { color: var(--tenue); font-weight: 400; }

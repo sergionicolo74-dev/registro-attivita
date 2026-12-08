@@ -3,7 +3,7 @@
 // Nessun importo e nessun dato degli altri per chi non ne ha diritto.
 import * as D from "./data.js";
 import { e, stato } from "./ui.js";
-import { fmtData, fmtDurata, fmtNum, oggiISO, aggiungiGiorni, riepilogoPresenze, conVacanze, tipoFatturazione, chiusa, fineDelPeriodo, INIZIO_SCADENZIARIO } from "./regole.js";
+import { fmtData, fmtDurata, fmtNum, oggiISO, aggiungiGiorni, riepilogoPresenze, conVacanze, tipoFatturazione, chiusa, fineDelPeriodo, INIZIO_SCADENZIARIO, festiviTicino } from "./regole.js";
 import { carica as caricaScadenze } from "./scadenziario.js";
 import { avvisiDi, htmlAvvisi } from "./avvisi.js";
 import { riepilogoAttenzione } from "./attenzione.js";
@@ -53,6 +53,7 @@ export async function vistaDashboard(el) {
     return { d, fatt: tot - non, non, pres: pres.find(p => p.data === d)?.minuti || 0 }; });
   const maxG = Math.max(60, ...perG.map(g => Math.max(g.fatt + g.non, g.pres)));
   const GG = ["lu", "ma", "me", "gi", "ve", "sa", "do"];
+  const fest = { ...festiviTicino(+lun.slice(0, 4)), ...festiviTicino(+dom.slice(0, 4)) };
 
   // --- i miei prossimi impegni (dal riepilogo Attenzione) ---
   const LIV = ["scaduto", "urgente", "info"];
@@ -70,9 +71,9 @@ export async function vistaDashboard(el) {
         ${lavori.map(x => `<tr><td><a href="#/scadenziario">${e(x.n)}</a></td><td class="num"><strong>${x.tot}</strong></td><td class="num">${x.scad ? `<span class="neg">${x.scad}</span>` : '<span class="tenue">–</span>'}</td></tr>`).join("")}</tbody></table>`
         : `<p>${stato("ok", "Nessun lavoro arretrato")}</p>`}
       <h3 class="sotto-f" style="margin-top:16px">Le mie ore questa settimana <span class="tenue" style="font-weight:400;font-size:12px">${h(perG.reduce((s, g) => s + g.fatt, 0))} fatturabili · ${h(perG.reduce((s, g) => s + g.non, 0))} non fatturabili</span></h3>
-      <div class="home-gg">${perG.map((g, i) => `<div class="gg${g.d === oggi ? " oggi" : ""}" title="${e(fmtData(g.d))}: fatturabili ${h(g.fatt)}, non fatturabili ${h(g.non)}${g.pres ? `, presenza ${h(g.pres)}` : ""}">
+      <div class="home-gg">${perG.map((g, i) => `<div class="gg${g.d === oggi ? " oggi" : ""}${fest[g.d] ? " festivo" : ""}" title="${e(fmtData(g.d))}${fest[g.d] ? ` · ${e(fest[g.d])} (festivo)` : ""}: fatturabili ${h(g.fatt)}, non fatturabili ${h(g.non)}${g.pres ? `, presenza ${h(g.pres)}` : ""}">
         <div class="gg-col">${g.pres ? `<i class="gg-pres" style="bottom:${g.pres / maxG * 100}%"></i>` : ""}<span class="gg-non" style="height:${g.non / maxG * 100}%"></span><span class="gg-fatt" style="height:${g.fatt / maxG * 100}%"></span></div>
-        <div class="gg-num">${g.fatt + g.non ? h(g.fatt + g.non) : "–"}</div><div class="gg-eti">${GG[(new Date(g.d + "T12:00:00").getDay() + 6) % 7]} ${e(fmtData(g.d).slice(0, 5))}</div></div>`).join("")}</div>
+        <div class="gg-num">${g.fatt + g.non ? h(g.fatt + g.non) : fest[g.d] ? "festivo" : "–"}</div><div class="gg-eti">${GG[(new Date(g.d + "T12:00:00").getDay() + 6) % 7]} ${e(fmtData(g.d).slice(0, 5))}</div></div>`).join("")}</div>
       <div class="legenda-h"><span><i class="gg-fatt"></i>fatturabili</span><span><i class="gg-non"></i>non fatturabili</span><span><i class="gg-pres-l"></i>presenza</span>
         ${av.mancanti.length || av.buchi.length ? `<a href="#/presenze" class="neg" style="margin-left:auto">${[av.mancanti.length && `${av.mancanti.length} ${av.mancanti.length === 1 ? "giorno" : "giorni"} senza presenza`, av.buchi.length && "ore non registrate"].filter(Boolean).join(" · ")} →</a>` : ""}</div>
     </section>

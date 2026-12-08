@@ -246,8 +246,8 @@ export function urgenzaCompito(k, oggi = new Date()) {
 // Nel database si salva solo lo stato di ognuna (fatto, prorogato…), con id = cliente_servizio_periodo.
 export const SERVIZI_SCADENZE = [
   ["contabilita", "Contabilità"], ["iva", "IVA"], ["ivaRiconciliazione", "Ric. IVA"], ["stipendi", "Stipendi"],
-  ["ifTrimestrale", "IF trimestrale"], ["ifAnnuale", "IF conguaglio"], ["avsLainfIpg", "AVS / LAINF / IPG"], ["lpp", "LPP"],
-  ["dichiarazione", "Dichiarazione fiscale"], ["assemblea", "Assemblea ordinaria"], ["revisione", "Revisione"], ["kyc", "Revisione KYC"]
+  ["ifTrimestrale", "IF trimestrale"], ["ifAnnuale", "IF conguaglio"], ["avsLainfIpg", "AVS"], ["lpp", "LPP"],
+  ["dichiarazione", "DF"], ["assemblea", "Verbale"], ["revisione", "Revisione"], ["kyc", "Revisione KYC"]
 ];
 export const NOME_SCADENZA = Object.fromEntries(SERVIZI_SCADENZE);
 export const STATI_SCADENZA = ["Da fare", "In corso", "In attesa cliente", "Da depositare", "Prorogato", "Fatto", "Non dovuto"];

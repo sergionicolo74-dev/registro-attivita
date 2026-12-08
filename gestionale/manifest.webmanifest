@@ -1,0 +1,17 @@
+{
+  "name": "Gestionale studio ContaPlus",
+  "short_name": "Gestionale",
+  "description": "Gestionale dello studio: ore, presenze, clienti, scadenze, pratiche e fatturazione",
+  "id": "./",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#FAF9F6",
+  "theme_color": "#C81E1E",
+  "lang": "it",
+  "icons": [
+    { "src": "img/icona-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "img/icona-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "img/icona-512-maskable.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

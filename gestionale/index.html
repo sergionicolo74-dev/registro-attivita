@@ -5,8 +5,14 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Gestionale studio</title>
 <meta name="theme-color" content="#C81E1E">
-<link rel="icon" href="../icon-192.png">
-<link rel="apple-touch-icon" href="../icon-192.png">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="img/favicon-32.png" sizes="32x32">
+<link rel="icon" href="img/icona-192.png" sizes="192x192">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Gestionale">
+<meta name="application-name" content="Gestionale">
 <link rel="stylesheet" href="css/style.css?v=20261208c">
 </head>
 <body>
@@ -35,6 +41,7 @@
       <div class="utente">
         <div id="utente-nome"></div>
         <div id="utente-ruolo" class="tenue"></div>
+        <button class="link" id="installa" hidden title="Installa il gestionale come programma: icona sul desktop e finestra propria">⬇ Installa come programma</button>
         <button class="link" id="esci">Esci</button>
       </div>
     </aside>
@@ -43,5 +50,16 @@
 
   <div id="avviso" role="status" aria-live="polite"></div>
   <script type="module" src="js/app.js"></script>
+  <script>
+    // installabile come programma (icona sul desktop, finestra propria)
+    if ("serviceWorker" in navigator) addEventListener("load", () => navigator.serviceWorker.register("sw.js", { scope: "./" }).catch(() => {}));
+    let richiesta = null;
+    addEventListener("beforeinstallprompt", ev => { ev.preventDefault(); richiesta = ev; const b = document.getElementById("installa"); if (b) b.hidden = false; });
+    addEventListener("appinstalled", () => { const b = document.getElementById("installa"); if (b) b.hidden = true; });
+    document.addEventListener("click", async ev => {
+      if (!ev.target.closest || !ev.target.closest("#installa") || !richiesta) return;
+      richiesta.prompt(); await richiesta.userChoice; richiesta = null; document.getElementById("installa").hidden = true;
+    });
+  </script>
 </body>
 </html>

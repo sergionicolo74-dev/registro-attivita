@@ -133,8 +133,14 @@ function cassetto(v, utenti, vacanze, scadenze, ricarica) {
   const form = box.querySelector("form"), calc = box.querySelector("#calcolo");
   const chiudi = () => { velo.remove(); box.remove(); };
   velo.addEventListener("click", chiudi); box.querySelector("#annulla-v").addEventListener("click", chiudi);
+  // data scritta senza anno (es. "8.1"): per le vacanze si intende la prossima, non una data già passata,
+  // e la fine di un'assenza a cavallo d'anno (28.12 – 8.1) cade nell'anno dopo
+  const senzaAnno = x => /^\s*\d{1,2}\s*[.\/\-, ]\s*\d{1,2}\s*\.?\s*$/.test(x || "");
+  const piuUnAnno = iso => `${+iso.slice(0, 4) + 1}${iso.slice(4)}`;
   const leggi = () => {
-    const d = leggiForm(form);
+    const d = leggiForm(form), oggi = oggiISO();
+    if (d.dal && senzaAnno(form.dal.value) && d.dal < aggiungiGiorni(oggi, -60)) d.dal = piuUnAnno(d.dal);
+    if (d.al && d.dal && senzaAnno(form.al.value)) { while (d.al < d.dal) d.al = piuUnAnno(d.al); }
     const uid = admin ? d.uid : u.uid, dal = d.dal, al = d.mezza ? d.dal : (d.al || d.dal);
     return { ...d, uid, nome: utenti.find(x => x.id === uid)?.nome || u.nome, dal, al };
   };
@@ -152,6 +158,13 @@ function cassetto(v, utenti, vacanze, scadenze, ricarica) {
       ${sd.length ? `<div style="margin-top:8px">${stato("urgente", `${sd.length} ${sd.length === 1 ? "scadenza" : "scadenze"} di ${e(r.nome)} in questo periodo`)}<ul style="margin:6px 0 0 18px;font-size:13px">${sd.slice(0, 6).map(o => `<li>${e(fmtData(o.data))} · ${e(o.etichetta)} · ${e(o.cliente.ragioneSociale)}</li>`).join("")}</ul></div>` : ""}
       ${sovrapp.length ? `<div style="margin-top:8px">${stato("info", "Assenti nello stesso periodo")} <span style="font-size:13px">${[...new Set(sovrapp.map(w => w.nome))].map(e).join(", ")}</span></div>` : ""}`;
   };
+  // appena si esce dal campo, una data senza anno diventa quella giusta (prima che venga riscritta con l'anno in corso)
+  form.addEventListener("focusout", ev => {
+    const f = ev.target; if (f !== form.dal && f !== form.al) return;
+    if (!senzaAnno(f.value)) return;
+    const r = leggi(), iso = f === form.dal ? r.dal : (form.mezza?.checked ? null : r.al);
+    if (iso) f.value = fmtData(iso);
+  });
   form.addEventListener("input", aggiorna); form.addEventListener("change", aggiorna); aggiorna();
   form.addEventListener("submit", async ev => {
     ev.preventDefault();
@@ -160,9 +173,17 @@ function cassetto(v, utenti, vacanze, scadenze, ricarica) {
     if (!r.dal) { form.dal.focus(); avviso("Indica la data di inizio"); return; }
     if (r.al < r.dal) { form.al.focus(); avviso("La data di fine è prima di quella di inizio"); return; }
     if (!giorniRichiesta(r, utenti.find(y => y.id === r.uid))) { avviso("Nel periodo non ci sono giorni di lavoro di questa persona"); return; }
-    await D.salvaVacanza({ ...(v.id ? { id: v.id } : { creato: new Date().toISOString() }), uid: r.uid, nome: r.nome, dal: r.dal, al: r.al, tipo: r.tipo, mezza: !!r.mezza,
-      stato: admin ? (r.stato || "Approvata") : "Richiesta" });
-    chiudi(); avviso(admin ? "Salvato" : "Richiesta inviata"); ricarica();
+    try {
+      await D.salvaVacanza({ ...(v.id ? { id: v.id } : { creato: new Date().toISOString() }), uid: r.uid, nome: r.nome, dal: r.dal, al: r.al, tipo: r.tipo, mezza: !!r.mezza,
+        stato: admin ? (r.stato || "Approvata") : "Richiesta" });
+    } catch (err) {
+      console.error(err);
+      avviso(/permission|insufficient/i.test(String(err?.code || err?.message)) ? "Salvataggio rifiutato dal database: avvisa l'amministratore" : "Salvataggio non riuscito, riprova");
+      return;
+    }
+    chiudi(); avviso(`${admin ? "Salvato" : "Richiesta inviata"}: ${fmtData(r.dal)}${r.al !== r.dal ? ` – ${fmtData(r.al)}` : ""}`);
+    mese = r.dal.slice(0, 7); // il calendario va sul mese dell'assenza (anche se è l'anno prossimo)
+    ricarica();
   });
   box.querySelector("#elimina-v")?.addEventListener("click", async () => {
     if (!confirm("Eliminare questa assenza?")) return;

@@ -3,9 +3,10 @@
 // Il back office vede in più le pratiche ferme e i compiti non presi in carico; l'amministratore un riassunto dello studio.
 import * as D from "./data.js";
 import { e, stato } from "./ui.js";
-import { oggiISO, giorniA, fmtData, aperto, praticaAperta, chiusa, INIZIO_SCADENZIARIO, statoRichieste } from "./regole.js";
+import { oggiISO, aggiungiGiorni, giorniA, fmtData, aperto, praticaAperta, chiusa, INIZIO_SCADENZIARIO, statoRichieste } from "./regole.js";
 import { carica as caricaScadenze } from "./scadenziario.js";
 import { avvisiDi } from "./avvisi.js";
+import { apriPanoramica } from "./presenze.js";
 
 const MAX = 5;               // voci mostrate (le più gravi)
 const GIORNI_FERMA = 7;      // back office: pratica senza movimenti da tanti giorni = ferma
@@ -73,7 +74,14 @@ async function raccogli() {
     voci.filter(v => v.uid && v.uid !== u.uid && v.liv <= 1).forEach(v => { const x = per[v.uid] ||= { nome: nomeUt[v.uid] || "?", scaduti: 0, vicini: 0 }; x[v.liv === 0 ? "scaduti" : "vicini"]++; });
     studio = Object.values(per).sort((a, b) => b.scaduti - a.scaduti || b.vicini - a.vicini);
   }
-  return { mie, nuovi, aiuto, solleciti, av, fermi, studio, nome: u.nome, oggi };
+  // amministratore: chi ha presenze o ore da sistemare (il dettaglio è in Presenze › Tutto lo studio)
+  let presDaSist = [];
+  if (admin) {
+    const [regA, vac] = await Promise.all([D.listaRegistrazioniPeriodo(aggiungiGiorni(oggi, -56), aggiungiGiorni(oggi, -1)).catch(() => []), D.listaVacanze().catch(() => [])]);
+    const res = await Promise.all(utenti.filter(x => x.attivo !== false && x.ruolo && x.id !== u.uid).map(async x => [x, await avvisiDi(x.id, x, { reg: regA, vacanze: vac }).catch(() => null)]));
+    presDaSist = res.filter(([, a]) => a && (a.mancanti.length || a.buchi.length)).map(([x]) => x.nome || x.id);
+  }
+  return { presDaSist, mie, nuovi, aiuto, solleciti, av, fermi, studio, nome: u.nome, oggi };
 }
 
 /** Situazione di una pratica aperta: motivi di attenzione (termine, controllo, ferma, non avviata). */
@@ -138,11 +146,13 @@ function apri(r, segnaVisto) {
     ${r.mie.length > MAX ? `<p class="tenue" style="font-size:13px">e altre ${r.mie.length - MAX} voci meno urgenti</p>` : ""}
     ${r.fermi.length ? `<div class="att-gruppo liv1"><h3>Pratiche e compiti fermi <span>${r.fermi.length}</span></h3><ul>${r.fermi.slice(0, MAX).map(v => voce({ ...v, tipo: "Back office" })).join("")}</ul></div>` : ""}
     ${r.studio.length ? `<div class="att-gruppo"><h3>Nello studio</h3><ul class="att-studio">${r.studio.map(x => `<li><strong>${e(x.nome)}</strong>: ${[x.scaduti && `${x.scaduti} ${x.scaduti === 1 ? "termine scaduto" : "termini scaduti"}`, x.vicini && `${x.vicini} in scadenza oggi o domani`].filter(Boolean).join(" · ")}</li>`).join("")}</ul></div>` : ""}
+    ${r.presDaSist.length ? `<p class="att-info">Presenze o ore da sistemare: ${e(r.presDaSist.join(", "))} · <button type="button" class="link" id="att-pres">vedi in Presenze</button></p>` : ""}
     ${info.length ? `<p class="att-info">${info.map(e).join(" · ")}</p>` : ""}
     <div class="azioni"><a class="btn" href="#/compiti" data-chiudi>Apri i compiti</a><button type="button" class="btn primario" id="att-ok">Ho visto</button></div></div>`;
   document.body.append(velo);
   const chiudi = () => { segnaVisto(); velo.remove(); };
   velo.querySelector("#att-ok").addEventListener("click", chiudi);
+  velo.querySelector("#att-pres")?.addEventListener("click", () => { chiudi(); apriPanoramica(); });
   velo.querySelectorAll("[data-chiudi]").forEach(a => a.addEventListener("click", chiudi));
   velo.addEventListener("click", ev => { if (ev.target === velo) chiudi(); });
   velo.addEventListener("keydown", ev => { if (ev.key === "Escape") chiudi(); });

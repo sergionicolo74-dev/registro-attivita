@@ -33,6 +33,9 @@ const catReg = r => r.fatturabile === false ? "non" : r.praticaId || r.extra || 
 /** Apre le Presenze sulla settimana di un giorno (es. da un avviso "giorni senza presenza"). */
 export function apriSettimana(d, uid = null) { modo = "settimana"; lun = lunedi(d); panoramica = false; if (uid) chi = uid; location.hash = "#/presenze"; }
 
+/** Amministratore: apre la tabella di tutto lo studio (es. dal riepilogo Attenzione). */
+export function apriPanoramica() { panoramica = true; if (location.hash === "#/presenze") window.dispatchEvent(new HashChangeEvent("hashchange")); else location.hash = "#/presenze"; }
+
 export async function vistaPresenze(el) {
   const admin = D.isAdmin(), u = D.utenteCorrente();
   if (!chi || !admin) chi = u.uid;
@@ -283,7 +286,10 @@ export function leggiOrario(d) {
 
 async function vistaPanoramica(el, utenti) {
   const anno = mese.slice(0, 4), da = primoDel(mese), a = ultimoDel(mese), oggi = oggiISO();
-  const [tutte, vacanze] = await Promise.all([D.listaPresenzeStudio(`${anno}-01-01`, `${anno}-12-31`), D.listaVacanze().catch(() => [])]);
+  const [tutte, vacanze, regA] = await Promise.all([D.listaPresenzeStudio(`${anno}-01-01`, `${anno}-12-31`), D.listaVacanze().catch(() => []),
+    D.listaRegistrazioniPeriodo(aggiungiGiorni(oggi, -56), aggiungiGiorni(oggi, -1)).catch(() => [])]);
+  // da sistemare (ultime settimane): giorni senza presenza e ore di presenza non registrate nel Registro ore
+  const avvPer = Object.fromEntries(await Promise.all(utenti.map(async x => [x.id, await avvisiDi(x.id, x, { reg: regA, vacanze }).catch(() => ({ mancanti: [], buchi: [], minBuchi: 0 }))])));
   const righe = utenti.map(x => {
     const mie = tutte.filter(p => p.uid === x.id), pres = conVacanze(Object.fromEntries(mie.map(p => [p.data, p])), vacanze, x.id, x);
     const dal = x.inizioPresenze || mie.map(p => p.data).sort()[0] || da;
@@ -294,15 +300,17 @@ async function vistaPanoramica(el, utenti) {
   el.innerHTML = `<div class="testata"><div><h1>Presenze · tutto lo studio</h1><div class="tenue">${e(nomeMese(mese))}</div></div>
     <div class="barra"><button class="btn" id="m-prec" aria-label="Mese precedente">◀</button><span style="min-width:130px;text-align:center;font-weight:600">${e(nomeMese(mese))}</span>
       <button class="btn" id="m-succ" aria-label="Mese successivo">▶</button><button class="btn" id="indietro">Torna al singolo</button></div></div>
-    <table class="tabella"><thead><tr><th>Collaboratore</th><th class="num">Dovute finora</th><th class="num">Lavorate</th><th class="num">Saldo mese</th><th class="num">Saldo ${anno}</th><th class="num">Vacanze ${anno}</th><th>Da compilare</th></tr></thead>
+    <table class="tabella"><thead><tr><th>Collaboratore</th><th class="num">Dovute finora</th><th class="num">Lavorate</th><th class="num">Saldo mese</th><th class="num">Saldo ${anno}</th><th class="num">Vacanze ${anno}</th><th>Da compilare</th><th class="num" title="Ultime settimane, fino a ieri">Giorni senza presenza</th><th class="num" title="Ultime 8 settimane: presenza meno ore registrate">Ore non registrate</th></tr></thead>
     <tbody>${righe.map(({ x, rm, ra, saldoAnno, vuoto }) => `<tr class="cliccabile" data-uid="${e(x.id)}" tabindex="0">
       <td><strong>${e(x.nome || x.id)}</strong>${x.percentuale != null && +x.percentuale !== 100 ? ` <span class="tenue">${e(x.percentuale)}%</span>` : ""}${fmtGiorniLavoro(x) !== "lu–ve" ? ` <span class="tenue">${fmtGiorniLavoro(x)}</span>` : ""}</td>
       <td class="num">${vuoto ? "–" : fmtDurata(rm.dovute)}</td><td class="num">${fmtDurata(rm.lavorate + rm.credito)}</td>
       <td class="num"><span class="${rm.saldo < 0 && !vuoto ? "neg" : ""}">${vuoto ? "–" : fmtSaldo(rm.saldo)}</span></td><td class="num"><span class="${saldoAnno < 0 && !vuoto ? "neg" : ""}">${vuoto ? "–" : fmtSaldo(saldoAnno)}</span></td>
       <td class="num">${String(ra.vacanze).replace(".5", "½")}${x.giorniVacanza ? ` / ${String(dirittoVacanze(x)).replace(".5", "½")}` : ""}</td>
       <td>${vuoto ? stato("neutro", "Non iniziata") : rm.daCompilare ? stato("urgente", `${rm.daCompilare} ${rm.daCompilare === 1 ? "giorno" : "giorni"}`) : stato("ok", "In ordine")}</td>
+      <td class="num">${avvPer[x.id].mancanti.length ? `<span class="neg">${avvPer[x.id].mancanti.length}</span>` : '<span class="tenue">–</span>'}</td>
+      <td class="num">${avvPer[x.id].minBuchi ? `<span class="neg">${fmtDurata(avvPer[x.id].minBuchi)}</span>` : '<span class="tenue">–</span>'}</td>
 </tr>`).join("")}</tbody></table>
-    <p class="tenue" style="margin-top:10px">Lavorate comprende vacanze e assenze. Clicca un collaboratore per vedere e correggere il suo mese.</p>`;
+    <p class="tenue" style="margin-top:10px">Lavorate comprende vacanze e assenze. Clicca un collaboratore per vedere e correggere il suo mese: i giorni da sistemare sono elencati sotto la sua tabella.</p>`;
   const ricarica = () => vistaPresenze(el);
   el.querySelector("#m-prec").addEventListener("click", () => { mese = meseDopo(mese, -1); ricarica(); });
   el.querySelector("#m-succ").addEventListener("click", () => { mese = meseDopo(mese, 1); ricarica(); });

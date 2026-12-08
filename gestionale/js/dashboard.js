@@ -3,9 +3,6 @@
 // Colori del tempo (verificati per il daltonismo): nel mandato blu, extra arancio, pratiche verde acqua,
 // non fatturabile grigio a righe, non registrato vuoto tratteggiato. Il nome e la cifra sono sempre scritti.
 import * as D from "./data.js";
-import { avvisiDi, htmlAvvisi } from "./avvisi.js";
-import { apriSettimana } from "./presenze.js";
-import { apriGiorno } from "./registro.js";
 import { e, stato } from "./ui.js";
 import { fmtData, fmtDurata, fmtNum, oggiISO, aggiungiGiorni, periodoDi, spostaPeriodo, colonnePeriodo, statoCopertura, mandatiDi,
   riepilogoPresenze, conVacanze, urgenzaScadenza, urgenzaCompito, aperto, statoRichieste, daAggiornare, TIPI_MANDATO, NOME_MANDATO, PERIODI, INIZIO_SCADENZIARIO,
@@ -125,17 +122,6 @@ export async function vistaDashboard(el) {
   const nomeChi = chi === "tutti" ? "Tutto lo studio" : (utenti.find(x => x.id === chi)?.nome || u.nome);
   const SCHEDE = [["panoramica", "Panoramica"], ["persone", admin ? "Collaboratori" : "Le mie ore"], ...(fatt ? [["ricavi", "Ricavi e budget"]] : []), ["andamento", "Andamento"]];
 
-  // Avvisi: giorni senza presenza e ore di presenza non registrate (ognuno i propri, l'amministratore tutto lo studio)
-  const avvisiPersone = await (async () => {
-    if (!admin) return [{ id: u.uid, nome: u.nome, av: await avvisiDi(u.uid, profili[u.uid] || {}, { vacanze }) }];
-    const regA = await D.listaRegistrazioniPeriodo(aggiungiGiorni(oggi, -56), aggiungiGiorni(oggi, -1)).catch(() => []);
-    return Promise.all(utentiTutti.filter(x => x.attivo !== false && x.ruolo).map(async x => ({ id: x.id, nome: x.nome || x.id, av: await avvisiDi(x.id, x, { reg: regA, vacanze }) })));
-  })().catch(() => []);
-  const conAvvisi = avvisiPersone.filter(x => x.av.mancanti.length || x.av.buchi.length);
-  const htmlAvv = !conAvvisi.length ? "" : admin
-    ? `<section class="pannello avvisi-d avvisi-p" role="status"><h3>⚠ Da sistemare: presenze e ore</h3>${conAvvisi.map(x => `<div class="avv-persona" data-uid="${e(x.id)}"><strong>${x.id === u.uid ? "Io" : e(x.nome)}</strong><div>${htmlAvvisi(x.av, { ok: false, link: false })}</div></div>`).join("")}
-       <div class="tenue" style="font-size:12px">Clic su un giorno per aprirlo nelle Presenze.</div></section>`
-    : `<section class="pannello avvisi-d avvisi-p" role="status" data-uid="${e(u.uid)}"><h3>⚠ Da sistemare</h3>${htmlAvvisi(conAvvisi[0].av, { ok: false })}</section>`;
   el.innerHTML = `
   <div class="testata">
     <div><h1>Dashboard</h1><div class="tenue">${e(nomeChi)} · ${e(P.etichetta)}${a >= oggi && da <= oggi ? ` · ore confrontate fino a ${e(fmtData(finora))}` : ""}</div></div>
@@ -147,7 +133,6 @@ export async function vistaDashboard(el) {
         ${utenti.map(x => `<option value="${e(x.id)}"${chi === x.id ? " selected" : ""}>${x.id === u.uid ? "Io (" + e(x.nome) + ")" : e(x.nome || x.id)}</option>`).join("")}</select>` : ""}
     </div>
   </div>
-  ${htmlAvv}
   ${extra ? semafori(extra) : ""}
   <div class="schede schede-d" role="tablist">${SCHEDE.map(([k, n]) => `<button role="tab" aria-selected="${k === scheda}" data-s="${k}">${e(n)}</button>`).join("")}</div>
   <div id="corpo-d"></div>`;
@@ -270,10 +255,6 @@ export async function vistaDashboard(el) {
   // --- eventi ---
   const ricarica = () => vistaDashboard(el);
   el.querySelectorAll("[data-p]").forEach(b => b.addEventListener("click", () => { periodo = b.dataset.p; ricarica(); }));
-  el.querySelectorAll(".avvisi-d [data-vai-giorno]").forEach(b => b.addEventListener("click", () => {
-    const d = b.dataset.vaiGiorno, uid = b.closest("[data-uid]").dataset.uid, av = avvisiPersone.find(x => x.id === uid)?.av;
-    if (uid === u.uid && av?.buchi.some(x => x.data === d) && !av.mancanti.includes(d)) apriGiorno(d); else apriSettimana(d, uid);
-  }));
   el.querySelector("#p-prec").addEventListener("click", () => { rif = spostaPeriodo(periodo, rif, -1); ricarica(); });
   el.querySelector("#p-succ").addEventListener("click", () => { rif = spostaPeriodo(periodo, rif, 1); ricarica(); });
   el.querySelector("#p-oggi").addEventListener("click", () => { rif = oggiISO(); ricarica(); });

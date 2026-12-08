@@ -583,3 +583,9 @@ strong.neg, .kpi-b strong.neg { color: var(--rosso); }
 .bozza-f tr.cat-f td { font-weight: 700; padding-top: 14px; border-bottom: 1px solid var(--inchiostro); background: none; }
 .bozza-f tr.sub-f td { font-style: italic; color: var(--tenue); }
 .bozza-f textarea.det-f { display: block; width: 100%; margin-top: 4px; font-size: 13px; color: var(--tenue); padding: 4px 6px; min-height: 0; }
+/* campo data: testo + pulsante calendario */
+.data-campo { position: relative; display: flex; gap: 4px; align-items: stretch; }
+.data-campo input[data-data] { flex: 1; min-width: 0; }
+.data-campo .cal-btn { border: 1px solid var(--linea); background: #fff; border-radius: 6px; padding: 0 8px; cursor: pointer; font-size: 15px; line-height: 1; }
+.data-campo .cal-btn:hover { border-color: var(--inchiostro); }
+.data-campo .cal-nat { position: absolute; right: 0; bottom: 0; width: 1px; height: 1px; opacity: 0; pointer-events: none; border: 0; padding: 0; }

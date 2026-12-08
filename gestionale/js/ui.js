@@ -35,7 +35,9 @@ export function campo(nome, etichetta, valore, tipo = "text", opzioni = [], larg
     return `<div${largo ? ' class="largo"' : ""}><label style="display:flex;gap:8px;align-items:center;color:var(--inchiostro);font-weight:400;font-size:14px;margin-top:22px"><input type="checkbox" id="${id}" name="${e(nome)}" style="width:auto"${valore ? " checked" : ""}> ${e(etichetta)}</label></div>`;
   } else if (tipo === "date") {
     // Testo con formato gg.mm.aaaa: così le date sono sempre con i punti, indipendentemente dal browser
-    input = `<input id="${id}" name="${e(nome)}" type="text" data-data="1" inputmode="decimal" autocomplete="off" placeholder="gg.mm.aaaa" value="${e(fmtData(valore))}">`;
+    // si scrive a mano (gg.mm.aaaa) oppure si sceglie dal calendario con il pulsante accanto
+    input = `<div class="data-campo"><input id="${id}" name="${e(nome)}" type="text" data-data="1" inputmode="decimal" autocomplete="off" placeholder="gg.mm.aaaa" value="${e(fmtData(valore))}">`
+      + `<button type="button" class="cal-btn" aria-label="Scegli dal calendario" title="Scegli dal calendario">📅</button><input type="date" class="cal-nat" tabindex="-1" aria-hidden="true"></div>`;
   } else {
     input = `<input id="${id}" name="${e(nome)}" type="${tipo}" value="${e(valore)}"${tipo === "number" ? ' step="any"' : ""}>`;
   }
@@ -54,6 +56,20 @@ export function dataNonValida(form) {
   }
   return el;
 }
+// Pulsante calendario accanto ai campi data: apre il calendario del browser e scrive la data scelta come gg.mm.aaaa
+document.addEventListener("click", ev => {
+  const b = ev.target.closest?.(".cal-btn"); if (!b) return;
+  const box = b.closest(".data-campo"), testo = box.querySelector("[data-data]"), nat = box.querySelector(".cal-nat");
+  nat.value = parseData(testo.value) || new Date().toISOString().slice(0, 10);
+  try { nat.showPicker(); } catch (_) { nat.focus(); nat.click(); }
+});
+document.addEventListener("change", ev => {
+  const nat = ev.target; if (!nat.classList?.contains("cal-nat") || !nat.value) return;
+  const testo = nat.closest(".data-campo").querySelector("[data-data]");
+  testo.value = fmtData(nat.value);
+  testo.dispatchEvent(new Event("input", { bubbles: true })); testo.dispatchEvent(new Event("change", { bubbles: true }));
+  testo.focus();
+});
 // Le date scritte in un altro modo (17-11-26, 17112026…) vengono riscritte come gg.mm.aaaa appena si esce dal campo
 document.addEventListener("focusout", ev => {
   const el = ev.target;

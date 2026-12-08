@@ -19,8 +19,13 @@ export function parseData(v) {
   let m = /^(\d{4})-(\d{2})-(\d{2})/.exec(s);
   if (m) return `${m[1]}-${m[2]}-${m[3]}`;
   // accetta anche 17-11-2026, 17 11 2026, 17,11,26 (tastiera del telefono), 17112026, 171126 e 17.11 (anno in corso)
-  m = /^(\d{1,2})\s*[.\/\-, ]\s*(\d{1,2})(?:\s*[.\/\-, ]\s*(\d{2}|\d{4}))?\.?$/.exec(s)
-    || /^(\d{2})(\d{2})(\d{4}|\d{2})$/.exec(s);
+  // anche con il mese scritto: 4 gennaio 2027, 4 gen 27, 4.gen.2027
+  const MESE_TXT = ["gen", "feb", "mar", "apr", "mag", "giu", "lug", "ago", "set", "ott", "nov", "dic"];
+  const mt = /^(\d{1,2})\s*[.\-\/ ]?\s*([a-zà-ü]{3,})\.?\s*[.\-\/ ]?\s*(\d{2}|\d{4})?$/i.exec(s);
+  if (mt && MESE_TXT.includes(mt[2].slice(0, 3).toLowerCase())) return parseData(`${mt[1]}.${MESE_TXT.indexOf(mt[2].slice(0, 3).toLowerCase()) + 1}${mt[3] ? "." + mt[3] : ""}`);
+  m = /^(\d{1,2})\s*[.\/\-, ]+\s*(\d{1,2})(?:\s*[.\/\-, ]+\s*(\d{2}|\d{4}))?\.?$/.exec(s)
+    || /^(\d{2})(\d{2})(\d{4}|\d{2})$/.exec(s)
+    || /^(\d)(\d{2})(\d{4})$/.exec(s);   // 4012027 = 4.01.2027
   if (!m) return null;
   let y = m[3] ? +m[3] : new Date().getFullYear(); if (y < 100) y += 2000;
   const d = +m[1], mo = +m[2];

@@ -95,7 +95,7 @@ export async function vistaPresenze(el) {
     t.reg += g.tot || 0; t.vuoto += Math.max(0, (i.p.minuti || 0) - (g.tot || 0)); return t;
   }, { dov: 0, lav: 0, cred: 0, reg: 0, vuoto: 0, mandato: 0, extra: 0, non: 0 });
   let colonne;
-  if (modo === "settimana") colonne = giorni(da, a).map(d => ({ et: `${GIORNI[giornoSettimana(d)]} ${breve(d)}`, ...somma([d]), dovTutto: infoGiorno(d).dov }));
+  if (modo === "settimana") colonne = giorni(da, a).map(d => ({ et: `${GIORNI[giornoSettimana(d)]} ${d.slice(8)}`, ...somma([d]), dovTutto: infoGiorno(d).dov }));
   else if (modo === "mese") {
     colonne = [];
     for (let l = lunedi(da); l <= a; l = aggiungiGiorni(l, 7)) {
@@ -136,9 +136,7 @@ export async function vistaPresenze(el) {
   </div>
   ${graficoOre(colonne, tot, modo)}
   </aside></div>
-  ${admin ? formProfilo(profilo, nomeChi) : `<div class="pannello" style="margin-top:14px"><h3 style="font-size:14px;margin-bottom:8px">Orario e accordo</h3><div class="fatti">
-      <div><span>Ore settimanali</span>${e(profilo.oreSettimanali || 42)} h</div><div><span>Grado</span>${e(profilo.percentuale ?? 100)}% · ${fmtGiorniLavoro(profilo)}</div>
-      <div><span>Pausa abituale</span>${e(fmtOrario(pinStd))} · ${ore(pausaStd)}</div></div></div>`}`;
+  `;
 
   const ricarica = () => vistaPresenze(el);
   el.querySelectorAll("[data-modo]").forEach(b => b.addEventListener("click", () => {
@@ -188,20 +186,6 @@ export async function vistaPresenze(el) {
       tr.querySelector(".ent").value = fmtOrario(entStd); tr.querySelector(".usc").value = fmtOrario(entStd + dov + pausaStd);
       tr.querySelector(".pausa").value = String(pausaStd); tr.querySelector(".pin").value = fmtOrario(pinStd); salvaRiga(tr);
     });
-  });
-  el.querySelector("#form-profilo")?.addEventListener("submit", async ev => {
-    ev.preventDefault();
-    const f = ev.target;
-    if (dataNonValida(f)) { avviso("Data non valida: usa gg.mm.aaaa"); return; }
-    const d = leggiForm(f), saldo = parseOre(String(d.saldoRiportato || "").replace(/^[+−-]/, ""));
-    if (Number.isNaN(saldo)) { avviso("Saldo riportato non valido: es. 12:30 oppure -4:00"); return; }
-    const segno = /^[−-]/.test(String(d.saldoRiportato || "").trim()) ? -1 : 1;
-    if (Number.isNaN(parseOrario(d.entrataStandard))) { avviso("Entrata abituale non valida: es. 8:00"); return; }
-    if (Number.isNaN(parseOrario(d.inizioPausa))) { avviso("Inizio pausa abituale non valido: es. 12:00"); return; }
-    await D.salvaProfilo(chi, { entrataStandard: fmtOrario(parseOrario(d.entrataStandard)) || "", pausaStandard: d.pausaStandard === "" ? 60 : Number(d.pausaStandard),
-      oreSettimanali: d.oreSettimanali, percentuale: d.percentuale, giorniVacanza: d.giorniVacanza, giorniLavoro: giorniDaForm(f),
-      inizioPausa: fmtOrario(parseOrario(d.inizioPausa)) || "12:00", inizioPresenze: d.inizioPresenze, saldoRiportatoMinuti: saldo == null ? 0 : segno * saldo });
-    avviso("Orario salvato"); ricarica();
   });
 
   function rigaGiorno(d) {
@@ -268,22 +252,26 @@ function tabellaAnno(col, tot) {
     <p class="tenue" style="margin-top:8px;font-size:13px">Clic su un mese per vederlo settimana per settimana. Il saldo conta i giorni fino a oggi.</p>`;
 }
 
-function formProfilo(p, nome) {
+/** Campi di orario e presenze nella scheda del collaboratore (pagina Utenti). */
+export function campiOrario(p = {}) {
   const sr = Number(p.saldoRiportatoMinuti) || 0;
-  return `<form class="pannello" id="form-profilo" style="margin-top:14px"><h3 style="font-size:14px;margin-bottom:10px">Orario e accordo · ${e(nome)}</h3>
-    <div class="griglia">
-      ${campo("oreSettimanali", "Ore settimanali a tempo pieno", p.oreSettimanali ?? 42, "number")}
-      ${campo("percentuale", "Grado di occupazione (%)", p.percentuale ?? 100, "number")}
-      ${campo("giorniVacanza", "Giorni di vacanza all'anno (a tempo pieno)", p.giorniVacanza, "number")}
-      ${sceltaGiorniLavoro(p)}
+  return `${campo("oreSettimanali", "Ore settimanali a tempo pieno", p.oreSettimanali ?? 42, "number")}
       ${campo("entrataStandard", "Entrata abituale (per il pulsante Standard)", p.entrataStandard || "08:00")}
       <div><label for="f_pausaStandard">Pausa abituale</label><select id="f_pausaStandard" name="pausaStandard">${PAUSE.map(x => `<option value="${x}"${x === (p.pausaStandard ?? 60) ? " selected" : ""}>${x ? ore(x) : "nessuna"}</option>`).join("")}</select></div>
       ${campo("inizioPausa", "Inizio pausa abituale", p.inizioPausa || "12:00")}
       ${campo("inizioPresenze", "Registrazione delle presenze dal", p.inizioPresenze, "date")}
-      ${campo("saldoRiportato", "Saldo ore riportato a inizio anno (es. 12:30 o -4:00)", sr ? (sr < 0 ? "-" : "") + Math.floor(Math.abs(sr) / 60) + ":" + String(Math.abs(sr) % 60).padStart(2, "0") : "")}
-    </div>
-    <p class="tenue" style="font-size:13px;margin-top:8px">Le ore dovute si calcolano sui giorni di lavoro scelti (ore settimanali × grado ÷ numero di giorni), esclusi i 15 giorni festivi ufficiali del Ticino, a partire dalla data di inizio registrazione.</p>
-    <div class="azioni"><button class="btn primario">Salva orario</button></div></form>`;
+      ${campo("saldoRiportato", "Saldo ore riportato a inizio anno (es. 12:30 o -4:00)", sr ? (sr < 0 ? "-" : "") + Math.floor(Math.abs(sr) / 60) + ":" + String(Math.abs(sr) % 60).padStart(2, "0") : "")}`;
+}
+/** Legge i campi di orario: { dati } oppure { errore }. */
+export function leggiOrario(d) {
+  const saldo = parseOre(String(d.saldoRiportato || "").replace(/^[+−-]/, ""));
+  if (Number.isNaN(saldo)) return { errore: "Saldo riportato non valido: es. 12:30 oppure -4:00" };
+  const segno = /^[−-]/.test(String(d.saldoRiportato || "").trim()) ? -1 : 1;
+  if (Number.isNaN(parseOrario(d.entrataStandard))) return { errore: "Entrata abituale non valida: es. 8:00" };
+  if (Number.isNaN(parseOrario(d.inizioPausa))) return { errore: "Inizio pausa abituale non valido: es. 12:00" };
+  return { dati: { oreSettimanali: d.oreSettimanali ?? 42, entrataStandard: fmtOrario(parseOrario(d.entrataStandard)) || "08:00",
+    pausaStandard: d.pausaStandard === "" || d.pausaStandard == null ? 60 : Number(d.pausaStandard), inizioPausa: fmtOrario(parseOrario(d.inizioPausa)) || "12:00",
+    inizioPresenze: d.inizioPresenze || null, saldoRiportatoMinuti: saldo == null ? 0 : segno * saldo } };
 }
 
 async function vistaPanoramica(el, utenti) {

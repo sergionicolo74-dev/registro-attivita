@@ -619,3 +619,19 @@ strong.neg, .kpi-b strong.neg { color: var(--rosso); }
 .avvisi-d .avv-persona:first-of-type { border-top: 0; }
 .avv-riga .stato { white-space: normal; line-height: 1.35; display: inline-block; }
 .tabella.presenze select.ass-in { min-width: 110px; }
+/* menu laterale più stretto: più spazio alle pagine */
+#app { grid-template-columns: 172px 1fr; }
+.menu { padding: 18px 10px; }
+#nav a { padding: 7px 8px; font-size: 14px; }
+/* Presenze: la tabella sta nella pagina senza scorrimento orizzontale */
+.pres-layout { grid-template-columns: minmax(0, 1fr) 300px; gap: 14px; }
+.tabella.presenze { width: 100%; }
+.tabella.presenze th, .tabella.presenze td { padding: 5px 6px; }
+.tabella.presenze th { font-size: 12px; white-space: normal; }
+.tabella.presenze .t-in { width: 58px; padding: 4px 4px; }
+.tabella.presenze select.pausa { width: 84px; padding: 4px 4px; }
+.tabella.presenze select.ass-in { width: 118px; min-width: 0; max-width: 118px; padding: 4px 4px; }
+.tabella.presenze .p-dalle .pin { width: 56px; }
+.tabella.presenze .btn.piccolo { padding: 3px 8px; }
+.pres-main .scorri { overflow-x: visible; }
+.sezione-u h3 { font-size: 14px; margin: 8px 0 0; padding-top: 10px; border-top: 1px solid var(--linea); }

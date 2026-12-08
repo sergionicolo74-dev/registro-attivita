@@ -1,8 +1,8 @@
 // Modulo Utenti (solo amministratori): collaboratori che accedono al gestionale.
 import * as D from "./data.js";
-import { e, avviso, stato, campo, leggiForm } from "./ui.js";
+import { e, avviso, stato, campo, leggiForm, dataNonValida } from "./ui.js";
 import { fmtData, coloriUtenti, COLORI_PERSONA, fmtGiorniLavoro, dirittoVacanze, giorniLavoroDi } from "./regole.js";
-import { sceltaGiorniLavoro, giorniDaForm } from "./presenze.js";
+import { sceltaGiorniLavoro, giorniDaForm, campiOrario, leggiOrario } from "./presenze.js";
 
 const NOMI_COLORE = ["Blu", "Arancio", "Verde acqua", "Ocra", "Rosa", "Verde", "Viola", "Rosso"];
 
@@ -59,6 +59,8 @@ function cassetto(u, ricarica, col = {}) {
       ${campo("percentuale", "Grado di occupazione (%)", u?.percentuale ?? 100, "number")}
       ${campo("giorniVacanza", "Giorni di vacanza all'anno a tempo pieno (es. 25: con 4 giorni di lavoro diventano 20)", u?.giorniVacanza, "number")}
       ${sceltaGiorniLavoro(u || {})}
+      <div class="largo sezione-u"><h3>Orario e presenze</h3></div>
+      ${campiOrario(u || {})}
       <div class="largo">${campo("backoffice", "Back office: registra le ore solo per i lavori particolari (il resto della presenza conta come back office, non come ore mancanti)", !!u?.backoffice, "checkbox", [], true)}</div>
       <div class="largo" id="box-fatt"${(u?.ruolo || "utente") === "admin" ? " hidden" : ""}>${campo("fatturazione", "Può vedere i Report e fatturare (ore di tutti, fatture, redditività)", !!u?.fatturazione, "checkbox", [], true)}</div>
       ${nuovo ? "" : `<div><label for="f_att">Accesso</label><select id="f_att" name="attivo"${io ? " disabled" : ""}><option value="si"${u.attivo !== false ? " selected" : ""}>Attivo</option><option value="no"${u.attivo === false ? " selected" : ""}>Disattivato</option></select></div>`}
@@ -79,6 +81,9 @@ function cassetto(u, ricarica, col = {}) {
     ev.preventDefault();
     const d = leggiForm(form), btn = form.querySelector(".primario");
     if (!d.nome) { form.nome.focus(); avviso("Scrivi nome e cognome"); return; }
+    if (dataNonValida(form)) { avviso("Data non valida: usa gg.mm.aaaa"); return; }
+    const orario = leggiOrario(d);
+    if (orario.errore) { avviso(orario.errore); return; }
     const sc = form.querySelector("input[name=colore]:checked");
     const occupato = sc && Object.entries(col).find(([id, c]) => id !== u?.id && c === COLORI_PERSONA[+sc.value - 1]);
     if (occupato && !confirm(`Questo colore è già usato da un altro collaboratore. Usarlo comunque?`)) return;
@@ -88,7 +93,7 @@ function cassetto(u, ricarica, col = {}) {
       try {
         const id = await D.creaCollaboratore({ nome: d.nome, email: d.email.toLowerCase(), ruolo: d.ruolo });
         const scelto = form.querySelector("input[name=colore]:checked");
-        await D.salvaUtente({ id, tariffa: d.tariffa || null, giorniVacanza: d.giorniVacanza ?? null, percentuale: d.percentuale ?? 100, giorniLavoro: giorniDaForm(form), ...(scelto ? { colore: +scelto.value } : {}), fatturazione: d.ruolo === "utente" && !!d.fatturazione, backoffice: !!d.backoffice });
+        await D.salvaUtente({ id, tariffa: d.tariffa || null, giorniVacanza: d.giorniVacanza ?? null, percentuale: d.percentuale ?? 100, giorniLavoro: giorniDaForm(form), ...orario.dati, ...(scelto ? { colore: +scelto.value } : {}), fatturazione: d.ruolo === "utente" && !!d.fatturazione, backoffice: !!d.backoffice });
         chiudi(); avviso(`Account creato: email inviata a ${d.email}`); ricarica();
       } catch (x) {
         console.error(x); btn.disabled = false; btn.textContent = "Crea e invia email";
@@ -97,7 +102,7 @@ function cassetto(u, ricarica, col = {}) {
       return;
     }
     const scelto = form.querySelector("input[name=colore]:checked");
-    await D.salvaUtente({ id: u.id, nome: d.nome, tariffa: d.tariffa || null, giorniVacanza: d.giorniVacanza ?? null, percentuale: d.percentuale ?? 100, giorniLavoro: giorniDaForm(form), ...(scelto ? { colore: +scelto.value } : {}), backoffice: !!d.backoffice, ...(io ? {} : { ruolo: d.ruolo, attivo: d.attivo !== "no", fatturazione: d.ruolo === "utente" && !!d.fatturazione }) });
+    await D.salvaUtente({ id: u.id, nome: d.nome, tariffa: d.tariffa || null, giorniVacanza: d.giorniVacanza ?? null, percentuale: d.percentuale ?? 100, giorniLavoro: giorniDaForm(form), ...orario.dati, ...(scelto ? { colore: +scelto.value } : {}), backoffice: !!d.backoffice, ...(io ? {} : { ruolo: d.ruolo, attivo: d.attivo !== "no", fatturazione: d.ruolo === "utente" && !!d.fatturazione }) });
     chiudi(); avviso("Utente aggiornato"); ricarica();
   });
   form.nome.focus();

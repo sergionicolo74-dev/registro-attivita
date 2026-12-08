@@ -29,14 +29,15 @@ async function raccogli() {
     const g = giorniA(k.scadenza), l = livello(g); if (l == null) continue;
     voci.push({ liv: l, g, uid: k.assegnatoUid || k.autoreUid, tipo: "Compito", testo: k.titolo || "Compito", sotto: [nomeCli[k.clienteId], `entro ${fmtData(k.scadenza)} (${quando(g)})`].filter(Boolean).join(" · "), link: `#/compiti/${encodeURIComponent(k.id)}` });
   }
-  // pratiche: termine per concludere (reclami, ricorsi) e controlli da fare
+  // pratiche: termine per concludere (reclami, ricorsi), controlli da fare, pratiche ferme o non avviate.
+  // Una sola voce per pratica, con il motivo più grave e gli altri motivi sotto.
+  const statoPr = {};
   for (const p of pratiche.filter(praticaAperta)) {
-    const gT = giorniA(p.concludereEntro), lT = livello(gT);
-    if (lT != null) voci.push({ liv: lT, g: gT, uid: p.responsabileUid, tipo: "Pratica", testo: p.titolo || p.tipo, sotto: [nomeCli[p.clienteId], `termine ${fmtData(p.concludereEntro)} (${quando(gT)})`].filter(Boolean).join(" · "), link: `#/pratiche/${encodeURIComponent(p.id)}` });
-    else {
-      const gC = giorniA(p.prossimoControllo);
-      if (gC != null && gC < 0) voci.push({ liv: 1, g: gC, uid: p.responsabileUid, tipo: "Pratica", testo: `${p.titolo || p.tipo}: da sollecitare`, sotto: [nomeCli[p.clienteId], `controllo previsto il ${fmtData(p.prossimoControllo)}`].filter(Boolean).join(" · "), link: `#/pratiche/${encodeURIComponent(p.id)}` });
-    }
+    const sp = statoPratica(p); statoPr[p.id] = sp;
+    if (!sp.motivi.length) continue;
+    const m = sp.motivi.slice().sort((a, b) => a.liv - b.liv || a.g - b.g);
+    voci.push({ liv: m[0].liv, g: m[0].g, uid: p.responsabileUid, tipo: "Pratica", testo: `${p.titolo || p.tipo}: ${m[0].testo}`,
+      sotto: [nomeCli[p.clienteId], ...m.slice(1).map(x => x.testo), sp.termine].filter(Boolean).join(" · "), link: `#/pratiche/${encodeURIComponent(p.id)}` });
   }
   // scadenze dello Scadenziario (IVA, dichiarazioni, stipendi…): al responsabile
   for (const o of (sc.tutte || [])) {
@@ -44,7 +45,8 @@ async function raccogli() {
     const g = giorniA(o.data), l = livello(g); if (l == null) continue;
     voci.push({ liv: l, g, uid: o.respUid, tipo: "Scadenza", testo: o.etichetta, sotto: [`${o.cliente.codice} ${o.cliente.ragioneSociale}`, `${fmtData(o.data)} (${quando(g)})`].join(" · "), link: `#/scadenziario/${encodeURIComponent(o.id)}` });
   }
-  voci.sort((a, b) => a.liv - b.liv || a.g - b.g);
+  const PESO = { Pratica: 0, Compito: 1, Scadenza: 2 };   // a parità di gravità prima pratiche (reclami, ricorsi), poi compiti
+  voci.sort((a, b) => a.liv - b.liv || PESO[a.tipo] - PESO[b.tipo] || a.g - b.g);
   const mie = voci.filter(v => v.uid === u.uid || (!v.uid && admin));
   // informazioni
   const nuovi = compiti.filter(k => aperto(k) && k.assegnatoUid === u.uid && k.autoreUid !== u.uid && (k.stato || "Da fare") === "Da fare").length;
@@ -55,9 +57,8 @@ async function raccogli() {
   let fermi = [];
   if (profilo?.backoffice) {
     for (const p of pratiche.filter(praticaAperta)) {
-      const ultimoPasso = [...(p.passi || []).map(x => String(x.quando || "").slice(0, 10)), String(p.aggiornato || "").slice(0, 10), p.apertaIl || ""].filter(Boolean).sort().pop();
-      const ferma = ultimoPasso ? -giorniA(ultimoPasso) : null;
-      if (ferma != null && ferma >= GIORNI_FERMA) fermi.push({ g: -ferma, testo: `${p.titolo || p.tipo}: ferma da ${ferma} giorni`, sotto: [nomeCli[p.clienteId], nomeUt[p.responsabileUid] || p.responsabileNome].filter(Boolean).join(" · "), link: `#/pratiche/${encodeURIComponent(p.id)}` });
+      const sp = statoPr[p.id], m = sp.nonAvviata ? `non presa in carico da ${sp.ferma} giorni` : sp.ferma >= GIORNI_FERMA && !sp.attesaOk ? `ferma da ${sp.ferma} giorni` : null;
+      if (m) fermi.push({ g: -sp.ferma, testo: `${p.titolo || p.tipo}: ${m}`, sotto: [nomeCli[p.clienteId], nomeUt[p.responsabileUid] || p.responsabileNome || "senza responsabile", sp.termine].filter(Boolean).join(" · "), link: `#/pratiche/${encodeURIComponent(p.id)}` });
     }
     for (const k of compiti.filter(k => aperto(k) && (k.stato || "Da fare") === "Da fare" && k.assegnatoUid && k.assegnatoUid !== k.autoreUid)) {
       const da = -giorniA(String(k.creato || "").slice(0, 10));
@@ -73,6 +74,26 @@ async function raccogli() {
     studio = Object.values(per).sort((a, b) => b.scaduti - a.scaduti || b.vicini - a.vicini);
   }
   return { mie, nuovi, aiuto, solleciti, av, fermi, studio, nome: u.nome, oggi };
+}
+
+/** Situazione di una pratica aperta: motivi di attenzione (termine, controllo, ferma, non avviata). */
+function statoPratica(p) {
+  const motivi = [];
+  const gT = giorniA(p.concludereEntro), lT = livello(gT);
+  if (lT != null) motivi.push({ liv: lT, g: gT, testo: gT < 0 ? `termine scaduto ${quando(gT)}` : `termine ${quando(gT)}` });
+  const gC = giorniA(p.prossimoControllo);
+  if (gC != null && gC < 0) motivi.push({ liv: 1, g: gC, testo: `da sollecitare (controllo del ${fmtData(p.prossimoControllo)})` });
+  else if (gC != null && gC <= 1) motivi.push({ liv: 1, g: gC, testo: `controllo ${quando(gC)}` });
+  const ultimo = [...(p.passi || []).map(x => String(x.quando || "").slice(0, 10)), p.apertaIl || "", String(p.aggiornato || "").slice(0, 10)].filter(Boolean).sort().pop();
+  const ferma = ultimo ? Math.max(0, -giorniA(ultimo)) : 0;
+  const nonAvviata = !(p.passi || []).length && (p.fase || "In preparazione") === "In preparazione" && ferma >= GIORNI_NON_PRESO;
+  // in attesa dell'ente con un controllo ancora futuro: è normale che non si muova
+  const attesaOk = p.fase !== "In preparazione" && gC != null && gC >= 0;
+  if (nonAvviata) motivi.push({ liv: 1, g: -ferma, testo: `non ancora avviata (aperta ${ferma} giorni fa)` });
+  else if (ferma >= GIORNI_FERMA && !attesaOk) motivi.push({ liv: 1, g: -ferma, testo: `ferma da ${ferma} giorni` });
+  // termine lontano: lo mostro comunque come informazione accanto agli altri motivi
+  const termine = p.concludereEntro && lT == null && gT > 5 ? `termine ${fmtData(p.concludereEntro)}` : "";
+  return { motivi, ferma, nonAvviata, attesaOk, termine };
 }
 
 /** Numero per la campanella: scaduti + in scadenza oggi/domani. */
@@ -96,7 +117,13 @@ export async function controllaAttenzione(forza = false) {
 function apri(r, segnaVisto) {
   document.querySelector(".attenzione-velo")?.remove();
   const velo = document.createElement("div"); velo.className = "attenzione-velo";
-  const mostrate = r.mie.slice(0, MAX);
+  // le 5 più gravi, ma con almeno 2 pratiche se ce ne sono (le pratiche non devono restare ferme)
+  let mostrate = r.mie.slice(0, MAX);
+  const pr = r.mie.filter(v => v.tipo === "Pratica"), mancano = Math.min(2, pr.length) - mostrate.filter(v => v.tipo === "Pratica").length;
+  if (mancano > 0) {
+    const fuori = pr.filter(v => !mostrate.includes(v)).slice(0, mancano), via = mostrate.filter(v => v.tipo !== "Pratica").slice(-mancano);
+    mostrate = mostrate.filter(v => !via.includes(v)).concat(fuori).sort((a, b) => r.mie.indexOf(a) - r.mie.indexOf(b));
+  }
   const gruppi = LIVELLI.map(([k, n], i) => [n, mostrate.filter(v => v.liv === i), r.mie.filter(v => v.liv === i).length]).filter(([, l]) => l.length);
   const giorno = new Date().toLocaleDateString("it-CH", { weekday: "long" });
   const info = [r.nuovi && `${r.nuovi} ${r.nuovi === 1 ? "nuovo compito assegnato" : "nuovi compiti assegnati"} a te`, r.aiuto && `${r.aiuto} ${r.aiuto === 1 ? "richiesta" : "richieste"} di aiuto`,

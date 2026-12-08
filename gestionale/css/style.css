@@ -730,3 +730,16 @@ h2 .extra-f, h3 .extra-f { font-size: 13px; margin-left: 8px; background: #FFF1D
 .kpi-dir .kpi-b strong { font-size: 22px; }
 .kpi-dir .kpi-b .tenue { font-size: 12px; }
 a.kpi-b:hover { border-color: var(--inchiostro); }
+/* Dashboard: lavori aperti e ore della settimana */
+.home-lav td, .home-lav th { padding: 6px 8px; }
+.home-lav a { color: var(--inchiostro); text-decoration: none; } .home-lav a:hover { text-decoration: underline; }
+.home-gg { display: flex; gap: 8px; align-items: flex-end; margin-top: 6px; }
+.home-gg .gg { flex: 1; text-align: center; min-width: 0; }
+.gg-col { position: relative; height: 110px; display: flex; flex-direction: column-reverse; background: #F4F2EE; border-radius: 4px; overflow: hidden; }
+.gg-fatt { display: block; background: #3F78B5; } .gg-non { display: block; background: #B4B2A9; }
+.gg-pres { position: absolute; left: 0; right: 0; height: 0; border-top: 2px dashed #1A1A18; }
+.gg-num { font-size: 12px; font-weight: 600; margin-top: 4px; } .gg-eti { font-size: 11px; color: var(--tenue); }
+.gg.oggi .gg-eti { color: var(--rosso); font-weight: 600; }
+.legenda-h { display: flex; flex-wrap: wrap; gap: 14px; font-size: 12px; color: var(--tenue); margin-top: 8px; align-items: center; }
+.legenda-h i { display: inline-block; width: 10px; height: 10px; margin-right: 4px; vertical-align: -1px; border-radius: 2px; }
+.legenda-h i.gg-pres-l { height: 0; border-top: 2px dashed #1A1A18; width: 14px; border-radius: 0; }

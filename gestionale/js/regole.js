@@ -706,6 +706,7 @@ export function tipoPraticaDa(testo) {
 // ---------- Pronto da fatturare: i lavori del mandato chiusi nello Scadenziario ----------
 /** Ultimo giorno del periodo di una scadenza ("2026-T4", "2026-11", "2026-S2", "2026"). */
 export function fineDelPeriodo(per) {
+  if (!/^\d{4}(-(T[1-4]|S[12]|B[1-6]|\d{1,2}))?$/.test(String(per))) return null;   // formato sconosciuto (es. KYC): nessuna fine di periodo
   const y = +String(per).slice(0, 4), r = String(per).slice(5), ultimo = (yy, m) => new Date(Date.UTC(yy, m, 0)).toISOString().slice(0, 10);
   if (!r) return `${y}-12-31`;
   if (r[0] === "T") return ultimo(y, +r.slice(1) * 3);

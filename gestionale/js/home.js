@@ -3,7 +3,8 @@
 // Nessun importo e nessun dato degli altri per chi non ne ha diritto.
 import * as D from "./data.js";
 import { e, stato } from "./ui.js";
-import { fmtData, fmtDurata, fmtNum, oggiISO, aggiungiGiorni, riepilogoPresenze, conVacanze, tipoFatturazione } from "./regole.js";
+import { fmtData, fmtDurata, fmtNum, oggiISO, aggiungiGiorni, riepilogoPresenze, conVacanze, tipoFatturazione, chiusa, fineDelPeriodo, INIZIO_SCADENZIARIO } from "./regole.js";
+import { carica as caricaScadenze } from "./scadenziario.js";
 import { avvisiDi, htmlAvvisi } from "./avvisi.js";
 import { riepilogoAttenzione } from "./attenzione.js";
 import { apriGiorno } from "./registro.js";
@@ -15,8 +16,10 @@ const lunedi = iso => { const d = new Date(iso + "T12:00:00"); const g = (d.getD
 export async function vistaDashboard(el) {
   const u = D.utenteCorrente(), oggi = oggiISO(), lun = lunedi(oggi), dom = aggiungiGiorni(lun, 6), ieri = aggiungiGiorni(oggi, -1);
   el.innerHTML = `<div class="testata"><div><h1>Buongiorno ${e(u.nome || "")}</h1><div class="tenue">${e(fmtData(oggi))}</div></div></div><div class="pannello vuoto">Carico…</div>`;
-  const [prof, pres, reg, vac, att] = await Promise.all([D.leggiProfilo(u.uid).catch(() => ({})), D.listaPresenze(u.uid, lun, dom).catch(() => []),
-    D.listaRegistrazioniPeriodo(lun, dom).catch(() => []), D.listaVacanze().catch(() => []), riepilogoAttenzione()]);
+  const anno = +oggi.slice(0, 4);
+  const [prof, pres, reg, vac, att, sc] = await Promise.all([D.leggiProfilo(u.uid).catch(() => ({})), D.listaPresenze(u.uid, lun, dom).catch(() => []),
+    D.listaRegistrazioniPeriodo(lun, dom).catch(() => []), D.listaVacanze().catch(() => []), riepilogoAttenzione(),
+    caricaScadenze([anno - 1, anno]).catch(() => ({ tutte: [] }))]);
   const profilo = prof || {};
   // --- la mia settimana (fino a oggi) ---
   const presMap = conVacanze(Object.fromEntries(pres.map(p => [p.data, p])), vac, u.uid, profilo);
@@ -32,6 +35,25 @@ export async function vistaDashboard(el) {
   const av = await avvisiDi(u.uid, profilo).catch(() => ({ mancanti: [], buchi: [], minBuchi: 0 }));
   const pc = (a, b) => b ? Math.min(100, Math.round(a / b * 100)) : 0;
 
+  // --- lavori dello Scadenziario ancora aperti (periodo finito, non segnati Fatto): l'amministratore vede lo studio, gli altri i propri ---
+  const admin0 = D.isAdmin();
+  const uniche = [...new Map((sc.tutte || []).map(o => [o.id, o])).values()];
+  const aperti = uniche.filter(o => !chiusa(o) && !(o.data < INIZIO_SCADENZIARIO && !o.salvato) && (fineDelPeriodo(o.periodo) || o.data) < oggi && (admin0 || o.respUid === u.uid));
+  const VOCI = [["df-pf", "Dichiarazioni fiscali persone fisiche", o => o.servizio === "dichiarazione" && o.cliente.forma === "Persona fisica"],
+    ["df-pg", "Dichiarazioni fiscali società", o => o.servizio === "dichiarazione" && o.cliente.forma !== "Persona fisica"],
+    ["iva", "Rendiconti IVA", o => o.servizio === "iva"], ["ivaRiconciliazione", "Riconciliazioni IVA", o => o.servizio === "ivaRiconciliazione"],
+    ["contabilita", "Contabilità", o => o.servizio === "contabilita"], ["stipendi", "Stipendi", o => o.servizio === "stipendi"],
+    ["avs", "AVS, IF, LPP", o => ["avsLainfIpg", "ifTrimestrale", "ifAnnuale", "lpp"].includes(o.servizio)],
+    ["assemblea", "Verbali e revisioni", o => ["assemblea", "revisione"].includes(o.servizio)], ["kyc", "Revisioni KYC", o => o.servizio === "kyc"]];
+  const lavori = VOCI.map(([k, n, f]) => { const l = aperti.filter(f); return { k, n, tot: l.length, scad: l.filter(o => o.data < oggi).length }; }).filter(x => x.tot);
+  // --- grafico dei giorni della settimana: ore fatturabili e non fatturabili ---
+  const giorni = [...Array(7)].map((_, i) => aggiungiGiorni(lun, i)).filter((d, i) => i < 5 || reg.some(r => r.autoreUid === u.uid && r.data === d) || pres.some(p => p.data === d && p.minuti));
+  const perG = giorni.map(d => { const rr = reg.filter(r => r.autoreUid === u.uid && r.data === d && r.tipo !== "nota" && (r.minuti || 0) > 0);
+    const non = rr.filter(r => tipoFatturazione(r) === "non").reduce((s, r) => s + r.minuti, 0), tot = rr.reduce((s, r) => s + r.minuti, 0);
+    return { d, fatt: tot - non, non, pres: pres.find(p => p.data === d)?.minuti || 0 }; });
+  const maxG = Math.max(60, ...perG.map(g => Math.max(g.fatt + g.non, g.pres)));
+  const GG = ["lu", "ma", "me", "gi", "ve", "sa", "do"];
+
   // --- i miei prossimi impegni (dal riepilogo Attenzione) ---
   const LIV = ["scaduto", "urgente", "info"];
   const impegni = (att?.mie || []).slice(0, 6);
@@ -43,16 +65,16 @@ export async function vistaDashboard(el) {
   <div class="testata"><div><h1>Buongiorno ${e(u.nome || "")}</h1><div class="tenue">${e(fmtData(oggi))} · settimana ${e(fmtData(lun))}–${e(fmtData(dom))}</div></div>
     <div class="barra"><a class="btn primario" href="#/registro">+ Registra ore</a><a class="btn" href="#/presenze">Presenze</a></div></div>
   <div class="home-griglia">
-    <section class="pannello home-sett"><div class="testa-d"><h2>La mia settimana</h2><a class="link-btn" href="#/presenze">Dettaglio →</a></div>
-      <div class="home-num"><strong>${h(lav)}</strong><span class="tenue">${fino ? `lavorate su ${h(dov)} dovute, fino a ieri` : "la settimana è appena iniziata"}</span></div>
-      <div class="home-barra" title="Lavorate rispetto alle dovute"><span style="width:${pc(lav, Math.max(dov, lav))}%"></span></div>
-      <div class="home-righe">
-        <div><span class="pt c-mand"></span>Registrate sui clienti<strong>${h(regMin)}</strong></div>
-        ${extraMin ? `<div><span class="pt c-extra"></span>di cui extra da fatturare<strong>${h(extraMin)}</strong></div>` : ""}
-        <div><span class="pt c-nr"></span>Presenza non registrata<strong class="${daReg >= 30 ? "neg" : ""}">${h(daReg)}</strong></div>
-        <div><span class="pt c-non"></span>Saldo settimana<strong class="${lav - dov < 0 ? "neg" : "pos"}">${lav - dov < 0 ? "−" : "+"}${h(Math.abs(lav - dov))}</strong></div>
-      </div>
-      ${av.mancanti.length || av.buchi.length ? `<div class="avvisi-d avvisi-sobri">${htmlAvvisi(av, { sobrio: true })}</div>` : `<p class="tenue" style="font-size:13px;margin:8px 0 0">${stato("ok", "Presenze e ore in ordine")}</p>`}
+    <section class="pannello home-sett"><div class="testa-d"><h2>${admin0 ? "Lavori aperti nello studio" : "I miei lavori aperti"}</h2><a class="link-btn" href="#/scadenziario">Scadenziario →</a></div>
+      ${lavori.length ? `<table class="tabella home-lav"><thead><tr><th>Periodo finito, non ancora fatto</th><th class="num">Aperti</th><th class="num">di cui scaduti</th></tr></thead><tbody>
+        ${lavori.map(x => `<tr><td><a href="#/scadenziario">${e(x.n)}</a></td><td class="num"><strong>${x.tot}</strong></td><td class="num">${x.scad ? `<span class="neg">${x.scad}</span>` : '<span class="tenue">–</span>'}</td></tr>`).join("")}</tbody></table>`
+        : `<p>${stato("ok", "Nessun lavoro arretrato")}</p>`}
+      <h3 class="sotto-f" style="margin-top:16px">Le mie ore questa settimana <span class="tenue" style="font-weight:400;font-size:12px">${h(perG.reduce((s, g) => s + g.fatt, 0))} fatturabili · ${h(perG.reduce((s, g) => s + g.non, 0))} non fatturabili</span></h3>
+      <div class="home-gg">${perG.map((g, i) => `<div class="gg${g.d === oggi ? " oggi" : ""}" title="${e(fmtData(g.d))}: fatturabili ${h(g.fatt)}, non fatturabili ${h(g.non)}${g.pres ? `, presenza ${h(g.pres)}` : ""}">
+        <div class="gg-col">${g.pres ? `<i class="gg-pres" style="bottom:${g.pres / maxG * 100}%"></i>` : ""}<span class="gg-non" style="height:${g.non / maxG * 100}%"></span><span class="gg-fatt" style="height:${g.fatt / maxG * 100}%"></span></div>
+        <div class="gg-num">${g.fatt + g.non ? h(g.fatt + g.non) : "–"}</div><div class="gg-eti">${GG[(new Date(g.d + "T12:00:00").getDay() + 6) % 7]} ${e(fmtData(g.d).slice(0, 5))}</div></div>`).join("")}</div>
+      <div class="legenda-h"><span><i class="gg-fatt"></i>fatturabili</span><span><i class="gg-non"></i>non fatturabili</span><span><i class="gg-pres-l"></i>presenza</span>
+        ${av.mancanti.length || av.buchi.length ? `<a href="#/presenze" class="neg" style="margin-left:auto">${[av.mancanti.length && `${av.mancanti.length} ${av.mancanti.length === 1 ? "giorno" : "giorni"} senza presenza`, av.buchi.length && "ore non registrate"].filter(Boolean).join(" · ")} →</a>` : ""}</div>
     </section>
     <section class="pannello home-imp"><div class="testa-d"><h2>I miei prossimi impegni</h2><a class="link-btn" href="#/compiti">Compiti →</a></div>
       ${impegni.length ? `<ul class="home-lista">${impegni.map(v => `<li class="liv${v.liv}"><a href="${v.link}">${e(v.testo)}</a><div class="tenue">${e(v.tipo)} · ${e(v.sotto)}</div></li>`).join("")}</ul>`
@@ -63,8 +85,6 @@ export async function vistaDashboard(el) {
   ${fatt ? `<section class="pannello home-dir" id="home-dir"><div class="testa-d"><h2>${admin ? "Studio in breve" : "Fatturazione"}</h2>${admin ? '<a class="link-btn" href="#/direzione">Direzione →</a>' : '<a class="link-btn" href="#/fatturazione">Fatturazione →</a>'}</div>
     <div class="kpi-mini" id="home-kpi"><div class="kpi-b"><span class="tenue">Carico i numeri…</span></div></div></section>` : ""}`;
 
-  // giorno senza presenza → la settimana nelle Presenze; ore non registrate → il giorno nel Registro
-  el.querySelectorAll("[data-vai-giorno]").forEach(b => b.addEventListener("click", () => av.mancanti.includes(b.dataset.vaiGiorno) ? apriSettimana(b.dataset.vaiGiorno) : apriGiorno(b.dataset.vaiGiorno)));
 
   // numeri chiave (dopo, per non rallentare la pagina)
   if (fatt) {

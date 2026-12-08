@@ -668,3 +668,4 @@ strong.neg, .kpi-b strong.neg { color: var(--rosso); }
 .campanella { display: flex; align-items: center; gap: 6px; width: 100%; text-align: left; padding: 7px 8px; margin-bottom: 6px; border: 1px solid var(--linea); border-radius: 6px; background: #fff; font: inherit; font-size: 14px; cursor: pointer; }
 .campanella span { margin-left: auto; background: var(--rosso); color: #fff; border-radius: 999px; padding: 0 7px; font-size: 12px; font-weight: 700; }
 .campanella.accesa { border-color: var(--rosso); color: var(--rosso); }
+.anticipo-f td { background: #F6F8FB; } .acconto-f input { font: inherit; }

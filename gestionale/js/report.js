@@ -1,5 +1,6 @@
 // Modulo Report (amministratori e chi ha il permesso di fatturazione):
-// cosa fatturare (forfait dei periodi chiusi, ore extra, pratiche), redditività dei mandati, dettaglio ore.
+// controllo: redditività dei mandati sul loro periodo di fatturazione, dettaglio ore, rimborsi spese.
+// Si fattura nella pagina Fatturazione.
 import * as D from "./data.js";
 import { e, avviso, stato, selectCercabile } from "./ui.js";
 import { fmtData, fmtNum, fmtDurata, oggiISO, periodoDi, spostaPeriodo, mandatiDi, TIPI_MANDATO, NOME_MANDATO,
@@ -8,9 +9,12 @@ import { mostraRicevuta } from "./ricevute.js";
 import { caricaSheetJS } from "./importa.js";
 import { mandatoDiRegistrazione } from "./mandati.js";
 
-let periodo = "trimestre", rif = oggiISO(), vista = "fatturare", fCli = "", fMand = "", fChi = "";
+// fine del mese precedente: i periodi di fatturazione chiusi a questa data
+const fineMeseISO = (y, m) => new Date(Date.UTC(y, m, 0)).toISOString().slice(0, 10);
+const fineMesePrec = (iso, n = 0) => fineMeseISO(+iso.slice(0, 4), +iso.slice(5, 7) - 1 + n);
+let periodo = "fatt", rif = fineMesePrec(oggiISO()), vista = "redditivita", fCli = "", fMand = "", fChi = "";
 const TARIFFA = 150;
-const PER = [["mese", "Mese"], ["trimestre", "Trimestre"], ["anno", "Anno"]];
+const PER = [["fatt", "Periodo di fatturazione"], ["mese", "Mese"], ["trimestre", "Trimestre"], ["anno", "Anno"]];
 const QUOTA = { mese: 1 / 12, trimestre: 1 / 4, anno: 1 };
 const ESITO = { ok: ["ok", "Redditizio"], urgente: ["urgente", "Al limite"], scaduto: ["scaduto", "In perdita"] };
 const ETI_FATT = { mandato: "Nel mandato", extra: "Extra", non: "Non fatturabile", pratica: "Pratica" };
@@ -19,12 +23,19 @@ const chf = n => fmtNum(n || 0);
 
 export async function vistaReport(el) {
   if (!D.puoFatturare()) { el.innerHTML = `<div class="pannello">Non hai accesso ai report.</div>`; return; }
-  const oggi = oggiISO(), P = periodoDi(periodo, rif), { da, a } = P;
-  const inizioAnno = `${da.slice(0, 4)}-01-01`;
+  const oggi = oggiISO();
+  if (periodo === "fatt" && rif.slice(8) !== fineMeseISO(+rif.slice(0, 4), +rif.slice(5, 7)).slice(8)) rif = fineMesePrec(rif, 1);
+  const Pbase = periodo === "fatt" ? { da: `${+rif.slice(0, 4) - 1}-01-01`, a: rif } : periodoDi(periodo, rif);
   const [clienti, utenti, reg, fatture, pratiche, spese] = await Promise.all([D.listaClienti(), D.listaUtenti().catch(() => []),
-    D.listaRegistrazioniPeriodo(inizioAnno, a, true), D.listaFatture().catch(() => []), D.listaPratiche().catch(() => []), D.listaSpese("2000-01-01", a).catch(() => [])]);
+    D.listaRegistrazioniPeriodo(`${+Pbase.da.slice(0, 4) - (periodo === "fatt" ? 0 : 1)}-01-01`, Pbase.a, true), D.listaFatture().catch(() => []), D.listaPratiche().catch(() => []), D.listaSpese("2000-01-01", Pbase.a).catch(() => [])]);
   const cliPer = Object.fromEntries(clienti.map(c => [c.id, c]));
   const mmDi = Object.fromEntries(clienti.map(c => [c.id, mandatiDi(c)]));
+  // ultimo periodo di fatturazione chiuso alla data di riferimento, secondo la frequenza del mandato
+  const ultimoChiuso = (freq) => [+rif.slice(0, 4) - 1, +rif.slice(0, 4)].flatMap(y => periodiFatturazione(freq, y)).filter(p => p.a <= rif).pop();
+  // periodo di lettura (dettaglio ore): quello del mandato contabilità del cliente scelto, altrimenti il trimestre
+  const P = periodo === "fatt" ? (() => { const p = ultimoChiuso(fCli && mmDi[fCli] ? freqMandato("contabilita", mmDi[fCli].contabilita) : "Trimestrale");
+    return { da: p.da, a: p.a, etichetta: `Chiusi al ${fmtData(rif)}`, lettura: p.etichetta }; })() : periodoDi(periodo, rif);
+  const { da, a } = P;
   const tariffaDi = id => Number(mmDi[id]?.contabilita.tariffa) || TARIFFA;
   const tariffeUt = Object.fromEntries(utenti.filter(x => x.tariffa).map(x => [x.id, Number(x.tariffa)]));
   const valR = r => valoreOra(r, mmDi[r.clienteId], tariffeUt);
@@ -87,7 +98,7 @@ export async function vistaReport(el) {
     </div>
   </div>
   <div class="barra" style="margin-bottom:14px">
-    <div class="segmenti" role="radiogroup" aria-label="Report">${[["fatturare", "Da fatturare"], ["redditivita", "Redditività mandati"], ["dettaglio", "Dettaglio ore"]].map(([k, n]) => `<button type="button" role="radio" data-v="${k}" aria-checked="${k === vista}">${n}</button>`).join("")}</div>
+    <div class="segmenti" role="radiogroup" aria-label="Report">${[["redditivita", "Redditività mandati"], ["dettaglio", "Dettaglio ore"], ["rimborsi", "Rimborsi spese"]].map(([k, n]) => `<button type="button" role="radio" data-v="${k}" aria-checked="${k === vista}">${n}</button>`).join("")}</div>
     <select id="f-cli" aria-label="Cliente"><option value="">Tutti i clienti</option>${clientiVeri.length || fCli ? clienti.filter(c => !clienteSpeciale(c)).sort((x, y) => (x.codice || "").localeCompare(y.codice || "")).map(c => `<option value="${e(c.id)}"${c.id === fCli ? " selected" : ""}>${e(nomeCli(c.id))}</option>`).join("") : ""}</select>
     <select id="f-mand" aria-label="Mandato"><option value="">Tutti i mandati</option>${TIPI_MANDATO.map(([k, n]) => `<option value="${k}"${k === fMand ? " selected" : ""}>${e(n)}</option>`).join("")}<option value="pratica"${fMand === "pratica" ? " selected" : ""}>Pratiche</option></select>
     <button class="btn" id="xls-mandati" style="margin-left:auto;order:9" title="Tabella di controllo: per ogni cliente gli onorari annui dei mandati come sono in anagrafica">⬇ Onorari mandati (Excel)</button>
@@ -96,7 +107,8 @@ export async function vistaReport(el) {
   <div id="corpo-r"></div>`;
 
   const corpo = el.querySelector("#corpo-r");
-  if (vista === "fatturare") corpo.innerHTML = htmlFatturare();
+  if (vista === "fatturare") vista = "redditivita";
+  if (vista === "rimborsi") corpo.innerHTML = htmlRimborsi();
   else if (vista === "redditivita") corpo.innerHTML = htmlRedditivita();
   else corpo.innerHTML = htmlDettaglio();
 
@@ -149,22 +161,34 @@ export async function vistaReport(el) {
     </section>`;
   }
 
+  function htmlRimborsi() {
+    return `<p class="tenue nota-d">Per fatturare ai clienti usa la pagina <a href="#/fatturazione">Fatturazione</a>.</p>
+    ${Object.keys(perPersRimb).length ? `<section class="pannello sez-d"><div class="testa-d"><h2>Spese da rimborsare ai collaboratori</h2><span class="tenue" style="font-size:13px">Pagate di tasca propria · si rimborsano con lo stipendio</span></div>
+      <table class="tabella"><thead><tr><th>Collaboratore</th><th class="num">Spese</th><th class="num">CHF</th><th></th></tr></thead><tbody>
+      ${Object.entries(perPersRimb).map(([uid, l]) => `<tr><td>${e(l[0].anticipataNome || uid)}</td><td class="num">${l.length}</td><td class="num">${chf(totaliSpese(l).tot)}</td>
+        <td class="num"><button class="btn piccolo" data-rimb="${e(uid)}">✓ Rimborsate</button></td></tr>`).join("")}</tbody></table></section>` : '<div class="pannello vuoto">Nessuna spesa da rimborsare.</div>'}`;
+  }
+
   function htmlRedditivita() {
-    const q = QUOTA[periodo], righe = [];
+    const righe = [];
     for (const c of clientiVeri) for (const [k, n] of TIPI_MANDATO) {
       const m = mmDi[c.id][k];
       if (!m.attivo || !aForfait(m) || (fMand && fMand !== k)) continue;
-      const rr = nelPeriodo.filter(r => r.clienteId === c.id && r.mand === k && (r.tf === "mandato" || r.tf === "non"));
+      // periodo: quello di fatturazione del mandato (es. trimestre per la contabilità trimestrale) o quello scelto
+      const pf = periodo === "fatt" ? ultimoChiuso(freqMandato(k, m)) : null;
+      const dentro = r => pf ? r.data >= pf.da && r.data <= pf.a && filtra(r) : nelPeriodo.includes(r);
+      const q = pf ? pf.quota : QUOTA[periodo];
+      const rr = lavoro.filter(r => r.clienteId === c.id && r.mand === k && (r.tf === "mandato" || r.tf === "non") && dentro(r));
       const minuti = rr.reduce((s, r) => s + r.minuti, 0), valore = rr.reduce((s, r) => s + valR(r), 0);
-      const extra = nelPeriodo.filter(r => r.clienteId === c.id && r.mand === k && r.tf === "extra").reduce((s, r) => s + r.minuti, 0);
+      const extra = lavoro.filter(r => r.clienteId === c.id && r.mand === k && r.tf === "extra" && dentro(r)).reduce((s, r) => s + r.minuti, 0);
       const forf = Math.round(Number(m.budget) * q * 100) / 100;
-      righe.push({ c, k, n, forf, minuti, extra, ...esitoMandato(forf, minuti, valore, senzaOre(k) ? 0 : minutiPrevisti(forf, mmDi[c.id].contabilita.tariffa)) });
+      righe.push({ c, k, n, forf, per: pf ? pf.etichetta : P.etichetta, freq: freqMandato(k, m), minuti, extra, ...esitoMandato(forf, minuti, valore, senzaOre(k) ? 0 : minutiPrevisti(forf, mmDi[c.id].contabilita.tariffa)) });
     }
     const tot = righe.reduce((s, r) => ({ forf: s.forf + r.forf, valore: s.valore + r.valore, minuti: s.minuti + r.minuti }), { forf: 0, valore: 0, minuti: 0 });
     const margine = tot.forf - tot.valore, esitoTot = esitoMandato(tot.forf, tot.minuti, tot.valore, 0).esito;
     const perTipo = TIPI_MANDATO.map(([k, n]) => { const l = righe.filter(r => r.k === k); return { k, n, forf: l.reduce((s, r) => s + r.forf, 0), valore: l.reduce((s, r) => s + r.valore, 0), minuti: l.reduce((s, r) => s + r.minuti, 0), perdita: l.filter(r => r.esito === "scaduto").length, num: l.length }; }).filter(x => x.num);
     righe.sort((x, y) => x.margine - y.margine);
-    return `<p class="tenue nota-d">Onorario del periodo = onorario annuo × ${periodo === "anno" ? "1" : periodo === "trimestre" ? "¼" : "1/12"}. Le ore impiegate (comprese le non fatturabili, escluse extra e pratiche) sono valutate alla tariffa concordata con il cliente o, se manca, a quella di chi ha lavorato (impostata in Utenti). Ore previste = onorario ÷ tariffa (CHF 150 se non concordata). Per la contabilità il confronto più affidabile è sull'anno, perché il lavoro di un trimestre si fa spesso nel trimestre dopo.</p>
+    return `<p class="tenue nota-d">${periodo === "fatt" ? "Ogni mandato è letto sul suo ultimo periodo di fatturazione chiuso (frequenza indicata nell'anagrafica del cliente): onorario del periodo = onorario annuo ÷ numero di periodi." : `Onorario del periodo = onorario annuo × ${periodo === "anno" ? "1" : periodo === "trimestre" ? "¼" : "1/12"}.`} Le ore impiegate (comprese le non fatturabili, escluse extra e pratiche) sono valutate alla tariffa concordata con il cliente o, se manca, a quella di chi ha lavorato (impostata in Utenti). Ore previste = onorario ÷ tariffa (CHF 150 se non concordata). Per la contabilità il confronto più affidabile è sull'anno, perché il lavoro di un trimestre si fa spesso nel trimestre dopo.</p>
     <div class="kpi-d" style="grid-template-columns:repeat(4,1fr)">
       <div class="kpi-c princ"><span class="tenue">Margine sugli onorari</span><strong class="${margine < 0 ? "neg" : ""}">CHF ${chf(margine)}</strong>${esitoTot ? stato(...ESITO[esitoTot]) : ""}</div>
       <div class="kpi-c"><span class="tenue">Onorari del periodo</span><strong>CHF ${chf(tot.forf)}</strong><span class="tenue">${righe.length} mandati a forfait</span></div>
@@ -173,12 +197,12 @@ export async function vistaReport(el) {
     </div>
     ${perTipo.length > 1 ? `<div class="kpi-s">${perTipo.map(t => `<div class="kpi-b fermo"><span class="tenue">${e(t.n)}</span><strong class="${t.forf - t.valore < 0 ? "neg" : ""}">CHF ${chf(t.forf - t.valore)}</strong><span class="tenue">${t.num} mandati${t.perdita ? ` · ${t.perdita} in perdita` : ""}</span></div>`).join("")}</div>` : ""}
     <section class="pannello sez-d"><div class="testa-d"><h2>Per mandato</h2><div class="legenda"><span><i class="s-fat"></i>Ore impiegate</span><span><i class="s-vuoto"></i>Ore preventivate</span><span><i class="s-oltre"></i>Oltre il preventivo</span></div></div>
-    ${righe.length ? `<div class="scorri"><table class="tabella"><thead><tr><th>Cliente</th><th>Mandato</th><th class="num">Onorario</th><th style="min-width:220px">Ore impiegate / preventivate</th><th class="num">Valore ore</th><th class="num">Margine</th><th class="num">CHF/h effettivi</th><th>Esito</th></tr></thead><tbody>
-      ${righe.map(r => `<tr><td><a href="#/clienti/${encodeURIComponent(r.c.id)}/mandati">${e(nomeCli(r.c.id))}</a></td><td>${e(r.n)}${r.extra ? `<div class="tenue">+ ${h(r.extra)} extra fatturate a parte</div>` : ""}</td>
+    ${righe.length ? `<div class="scorri"><table class="tabella"><thead><tr><th>Cliente</th><th>Mandato</th><th>Periodo</th><th class="num">Onorario</th><th style="min-width:220px">Ore impiegate / preventivate</th><th class="num">Valore ore</th><th class="num">Margine</th><th class="num">CHF/h effettivi</th><th>Esito</th></tr></thead><tbody>
+      ${righe.map(r => `<tr><td><a href="#/clienti/${encodeURIComponent(r.c.id)}/mandati">${e(nomeCli(r.c.id))}</a></td><td>${e(r.n)}${r.extra ? `<div class="tenue">+ ${h(r.extra)} extra fatturate a parte</div>` : ""}</td><td style="white-space:nowrap">${e(r.per)}<div class="tenue">${e(r.freq)}</div></td>
         <td class="num">${chf(r.forf)}</td><td>${senzaOre(r.k) ? fisso(r.minuti) : barraOre(r.minuti, r.minutiPreventivati)}</td><td class="num">${chf(r.valore)}</td>
         <td class="num"><span class="${r.margine < 0 ? "neg" : ""}">${chf(r.margine)}</span></td><td class="num">${r.tariffaEffettiva != null ? chf(r.tariffaEffettiva) : "–"}</td>
         <td>${r.minuti ? stato(...ESITO[r.esito]) : stato("neutro", "Nessuna ora")}</td></tr>`).join("")}
-      <tr class="totale"><td colspan="2"><strong>Totale</strong></td><td class="num"><strong>${chf(tot.forf)}</strong></td><td>${h(tot.minuti)}</td><td class="num">${chf(tot.valore)}</td><td class="num"><strong class="${margine < 0 ? "neg" : ""}">${chf(margine)}</strong></td><td></td><td></td></tr></tbody></table></div>`
+      <tr class="totale"><td colspan="3"><strong>Totale</strong></td><td class="num"><strong>${chf(tot.forf)}</strong></td><td>${h(tot.minuti)}</td><td class="num">${chf(tot.valore)}</td><td class="num"><strong class="${margine < 0 ? "neg" : ""}">${chf(margine)}</strong></td><td></td><td></td></tr></tbody></table></div>`
       : '<div class="vuoto">Nessun mandato a forfait. Imposta il budget annuo nei mandati dei clienti.</div>'}
     </section>`;
   }
@@ -188,7 +212,7 @@ export async function vistaReport(el) {
     const somma = t => l.filter(r => r.tf === t).reduce((s, r) => s + r.minuti, 0);
     const prat = Object.fromEntries(pratiche.map(p => [p.id, p]));
     return `<div class="kpi-s">${[["mandato", "Nel mandato", "ok"], ["extra", "Extra", "urgente"], ["pratica", "Pratiche", "info"], ["non", "Non fatturabili", "neutro"]].map(([k, n, t]) => `<div class="kpi-b fermo"><span class="stato ${t}">${n}</span><strong>${h(somma(k))}</strong></div>`).join("")}</div>
-    <section class="pannello sez-d"><div class="testa-d"><h2>${l.length} registrazioni · ${h(l.reduce((s, r) => s + r.minuti, 0))}</h2>
+    <section class="pannello sez-d"><div class="testa-d"><h2>${l.length} registrazioni · ${h(l.reduce((s, r) => s + r.minuti, 0))} <span class="tenue" style="font-weight:400;font-size:13px">${P.lettura ? e(P.lettura) + " · " : ""}${e(fmtData(da))}–${e(fmtData(a))}</span></h2>
       <div class="barra">${fCli ? `<button class="btn" data-stampa="${e(fCli)}" data-tutte="1">Rapporto ore per il cliente</button>` : '<span class="tenue" style="font-size:13px">Scegli un cliente per stampare il suo rapporto</span>'}<button class="btn" id="csv-det">Esporta (CSV)</button></div></div>
     ${l.length ? `<div class="scorri"><table class="tabella"><thead><tr><th>Data</th><th>Chi</th><th>Cliente</th><th>Mandato / pratica</th><th>Fatturazione</th><th>Descrizione</th><th class="num">Ore</th></tr></thead><tbody>
       ${l.map(r => `<tr><td style="white-space:nowrap">${e(fmtData(r.data))}</td><td>${e(r.autoreNome || "")}</td><td>${e(nomeCli(r.clienteId))}</td>
@@ -200,10 +224,10 @@ export async function vistaReport(el) {
 
   // --- eventi ---
   const ricarica = () => vistaReport(el);
-  el.querySelectorAll("[data-p]").forEach(b => b.addEventListener("click", () => { periodo = b.dataset.p; ricarica(); }));
+  el.querySelectorAll("[data-p]").forEach(b => b.addEventListener("click", () => { periodo = b.dataset.p; rif = periodo === "fatt" ? fineMesePrec(oggi) : oggi; ricarica(); }));
   el.querySelectorAll("[data-v]").forEach(b => b.addEventListener("click", () => { vista = b.dataset.v; ricarica(); }));
-  el.querySelector("#p-prec").addEventListener("click", () => { rif = spostaPeriodo(periodo, rif, -1); ricarica(); });
-  el.querySelector("#p-succ").addEventListener("click", () => { rif = spostaPeriodo(periodo, rif, 1); ricarica(); });
+  el.querySelector("#p-prec").addEventListener("click", () => { rif = periodo === "fatt" ? fineMesePrec(rif) : spostaPeriodo(periodo, rif, -1); ricarica(); });
+  el.querySelector("#p-succ").addEventListener("click", () => { rif = periodo === "fatt" ? fineMesePrec(rif, 2) : spostaPeriodo(periodo, rif, 1); ricarica(); });
   selectCercabile(el.querySelector("#f-cli"));
   el.querySelector("#f-cli").addEventListener("change", ev => { fCli = ev.target.value; ricarica(); });
   el.querySelector("#f-mand").addEventListener("change", ev => { fMand = ev.target.value; ricarica(); });
@@ -247,7 +271,7 @@ export async function vistaReport(el) {
   corpo.querySelectorAll("[data-stampa]").forEach(b => b.addEventListener("click", () => {
     const cid = b.dataset.stampa, tutte = !!b.dataset.tutte;
     const l = (tutte ? nelPeriodo.filter(r => r.clienteId === cid && r.tf !== "non") : perCliExtra[cid] || []).sort((x, y) => x.data.localeCompare(y.data));
-    stampaRapporto(cliPer[cid], P.etichetta, l, tutte ? null : importoExtra, tutte ? [] : (perCliSpese[cid] || []).sort((x, y) => x.data.localeCompare(y.data)));
+    stampaRapporto(cliPer[cid], `${P.lettura ? P.lettura + " · " : ""}${fmtData(da)}–${fmtData(a)}`, l, tutte ? null : importoExtra, tutte ? [] : (perCliSpese[cid] || []).sort((x, y) => x.data.localeCompare(y.data)));
   }));
   corpo.querySelector("#csv-fatt")?.addEventListener("click", () => scaricaCsv(`Da_fatturare_${P.etichetta.replace(/\W+/g, "_")}.csv`, [
     ["Tipo", "Codice cliente", "Cliente", "Descrizione", "Periodo / data", "Ore", "Importo CHF"],

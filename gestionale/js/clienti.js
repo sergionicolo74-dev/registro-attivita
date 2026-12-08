@@ -3,7 +3,8 @@ import * as D from "./data.js";
 import { e, avviso, stato, statoData, campo, leggiForm, dataNonValida } from "./ui.js";
 import { fmtData, fmtOre, fmtNum, normNome, statoScadenza, campiMancanti, SERVIZI, RUOLI_PERSONA,
   TIPI_MANDATO, STATI_MANDATO, RUOLI_FUNZIONE, TIPI_DOMICILIO, mandatiDi, statoMandato, daAggiornare, budgetTotale, urgenzaScadenza, praticaAperta, urgenzaPratica,
-  STATI_CIVILI, TASSAZIONE_PF, ATTIVITA_PF, DOCUMENTI_DF, TIPI_TITOLI, ISCRIZIONE_TITOLI, FREQ_FATTURAZIONE, freqMandato, senzaOre, OPZIONI_IVA, TARIFFA_BASE, minutiPrevisti, fmtDurata, clienteSpeciale } from "./regole.js";
+  STATI_CIVILI, TASSAZIONE_PF, ATTIVITA_PF, DOCUMENTI_DF, TIPI_TITOLI, ISCRIZIONE_TITOLI, FREQ_FATTURAZIONE, freqMandato, senzaOre, OPZIONI_IVA, TARIFFA_BASE, minutiPrevisti, fmtDurata, clienteSpeciale, oggiISO } from "./regole.js";
+import { caricaSheetJS } from "./importa.js";
 import { prossimeDelCliente } from "./scadenziario.js";
 
 const FORME = ["SA", "Sagl", "Ditta individuale", "SNC", "SAc", "Persona fisica", "Associazione", "Fondazione", "Altro"];
@@ -65,6 +66,7 @@ export async function vistaClienti(el) {
           <option value="funzione">Con funzione societaria</option><option value="domiciliazione">Con domiciliazione</option><option value="intestazione">Con intestazione fiduciaria</option>
           <option value="pf">Persone fisiche</option><option value="soc">Società</option>
         </select>
+        ${D.isAdmin() ? '<button class="btn" id="esporta-xls" title="Codice, ragione sociale e IDI dei clienti attivi e sospesi">⬇ Excel</button><button class="btn" id="esporta-csv" title="Stesso elenco in CSV">⬇ CSV</button>' : ""}
         ${D.isAdmin() ? '<button class="btn" id="nuovo-pf">Nuova persona fisica</button><button class="btn primario" id="nuovo">Nuova società</button>' : ""}
       </div>
     </div>
@@ -116,6 +118,21 @@ export async function vistaClienti(el) {
     location.hash = "#/clienti/" + id + "/dati";
   };
   el.querySelector("#nuovo")?.addEventListener("click", () => nuovo(false));
+  // Elenco per altri programmi (cartelle documenti, anagrafiche contabili): codice, ragione sociale, IDI; senza clienti cessati e interni
+  const righeEsporta = () => clienti.filter(c => !clienteSpeciale(c) && c.stato !== "Cessato")
+    .sort((a, b) => (a.codice || "").localeCompare(b.codice || "")).map(c => [c.codice || "", c.ragioneSociale || "", c.idi || ""]);
+  const nomeFile = est => { const o = oggiISO(); return `Clienti_${o.slice(8, 10)}.${o.slice(5, 7)}.${o.slice(0, 4)}.${est}`; };
+  el.querySelector("#esporta-xls")?.addEventListener("click", async () => {
+    const XLSX = await caricaSheetJS();
+    const ws = XLSX.utils.aoa_to_sheet([["Codice", "Ragione sociale", "IDI"], ...righeEsporta()]);
+    ws["!cols"] = [{ wch: 8 }, { wch: 45 }, { wch: 18 }];
+    const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, "Clienti"); XLSX.writeFile(wb, nomeFile("xlsx"));
+  });
+  el.querySelector("#esporta-csv")?.addEventListener("click", () => {
+    const q = v => /[;"\n]/.test(v) ? `"${v.replace(/"/g, '""')}"` : v;
+    const testo = "\ufeff" + [["Codice", "Ragione sociale", "IDI"], ...righeEsporta()].map(r => r.map(q).join(";")).join("\r\n");
+    const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([testo], { type: "text/csv;charset=utf-8" })); a.download = nomeFile("csv"); a.click();
+  });
   el.querySelector("#nuovo-pf")?.addEventListener("click", () => nuovo(true));
 }
 

@@ -768,3 +768,11 @@ th.fest span { font-weight: 700; }
 .av-r { display: grid; grid-template-columns: 76px minmax(0, 1fr) 46px; gap: 8px; align-items: center; font-size: 12px; margin-bottom: 4px; }
 .av-b { height: 8px; background: #EEECE7; border-radius: 4px; overflow: hidden; } .av-b i { display: block; height: 100%; background: #2E7D4F; }
 .av-c { text-align: right; color: var(--tenue); }
+/* Report: riquadri della redditività piccoli e allineati in una griglia */
+.kpi-red { display: grid; gap: 10px; margin: 0 0 14px; }
+.kpi-red .kpi-c { padding: 8px 10px; gap: 2px; min-width: 0; }
+.kpi-red .kpi-c strong, .kpi-red .kpi-c.princ strong { font-size: 16px; }
+.kpi-red .kpi-c .tenue { font-size: 12px; }
+.kpi-red .kpi-c .stato { font-size: 11px; }
+@media (max-width: 1100px) { .kpi-red { grid-template-columns: repeat(4, minmax(0, 1fr)) !important; } }
+.kpi-red .kpi-c strong { white-space: nowrap; }

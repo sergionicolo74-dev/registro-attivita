@@ -6,6 +6,7 @@ import { fmtData, fmtNum, fmtDurata, giorniA, giorniDa, normNome, oggiISO, aggiu
   TIPI_PRATICA, ATTESA_TIPO, ENTE_TIPO, GIORNI_SOLLECITO, GIORNI_DOCUMENTI, praticaAperta, urgenzaPratica, importoPratica } from "./regole.js";
 
 let filtroChi = "tutti", cerca = "", filtroKpi = "";
+let vediTutte = false;   // le concluse e annullate si vedono solo a richiesta
 let daAprire = null; // pratica da aprire subito (arrivando da un compito collegato)
 /** Va alla pagina Pratiche e apre la pratica indicata. */
 export function apriPratica(id) { daAprire = id; location.hash = "#/pratiche"; }
@@ -47,6 +48,7 @@ export async function vistaPratiche(el, clienteFiltro) {
       <input type="search" id="cerca-pr" placeholder="Cerca" value="${e(cerca)}" aria-label="Cerca pratica">
       <select id="chi-pr" aria-label="Responsabile"><option value="tutti"${filtroChi === "tutti" ? " selected" : ""}>Tutto lo studio</option><option value="me"${filtroChi === "me" ? " selected" : ""}>Le mie</option>
         ${persone.filter(p => p.uid !== u.uid).map(p => `<option value="${e(p.uid)}"${filtroChi === p.uid ? " selected" : ""}>${e(p.nome)}</option>`).join("")}</select>
+      <button type="button" class="btn" id="tutte-pr" aria-pressed="${vediTutte}">${vediTutte ? "Nascondi le concluse" : "Vedi tutte, anche le concluse"}</button>
       <button class="btn primario" id="nuova-pr">Nuova pratica</button>
     </div>
   </div>
@@ -89,17 +91,19 @@ export async function vistaPratiche(el, clienteFiltro) {
     corpo.innerHTML = gruppo(nomi[filtroKpi], kpi[filtroKpi]) || `<div class="pannello vuoto">Nessuna pratica in questo gruppo.</div>`;
   } else {
     const restano = aperte.filter(p => urgenzaPratica(p) !== "sollecitare");
-    const concluse = vis.filter(p => !praticaAperta(p)).sort((a, b) => String(b.conclusaIl || "").localeCompare(String(a.conclusaIl || ""))).slice(0, 12);
+    // con una ricerca si cercano anche le concluse
+    const concluse = vediTutte || cerca.trim() ? vis.filter(p => !praticaAperta(p)).sort((a, b) => String(b.conclusaIl || b.aggiornato || "").localeCompare(String(a.conclusaIl || a.aggiornato || ""))) : [];
     corpo.innerHTML = (gruppo("Da controllare o sollecitare", kpi.sollecitare)
       + gruppo("Da fare da noi", restano.filter(p => p.fase !== "In attesa dell'ente"))
       + gruppo("In attesa dell'ente", restano.filter(p => p.fase === "In attesa dell'ente"))
-      + gruppo("Concluse di recente", concluse, () => 0))
+      + gruppo("Concluse e annullate", concluse, () => 0))
       || `<div class="pannello vuoto">Nessuna pratica. Aprine una con "Nuova pratica".</div>`;
   }
 
   const ricarica = () => vistaPratiche(el, clienteFiltro);
   el.querySelector("#cerca-pr").addEventListener("change", ev => { cerca = ev.target.value; ricarica(); });
   el.querySelector("#chi-pr").addEventListener("change", ev => { filtroChi = ev.target.value; ricarica(); });
+  el.querySelector("#tutte-pr").addEventListener("click", () => { vediTutte = !vediTutte; filtroKpi = ""; ricarica(); });
   el.querySelectorAll("[data-kpi]").forEach(b => b.addEventListener("click", () => { filtroKpi = filtroKpi === b.dataset.kpi ? "" : b.dataset.kpi; ricarica(); }));
   el.querySelector("#nuova-pr").addEventListener("click", () => cassetto({ clienteId: clienteFiltro || null, tipo: "", fase: "In preparazione", responsabileUid: u.uid, responsabileNome: u.nome,
     fatturazione: { modo: "Forfait" } }, clienti, nomeCli, persone, minPer, importo, ricarica));

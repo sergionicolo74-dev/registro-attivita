@@ -589,3 +589,33 @@ strong.neg, .kpi-b strong.neg { color: var(--rosso); }
 .data-campo .cal-btn { border: 1px solid var(--linea); background: #fff; border-radius: 6px; padding: 0 8px; cursor: pointer; font-size: 15px; line-height: 1; }
 .data-campo .cal-btn:hover { border-color: var(--inchiostro); }
 .data-campo .cal-nat { position: absolute; right: 0; bottom: 0; width: 1px; height: 1px; opacity: 0; pointer-events: none; border: 0; padding: 0; }
+/* Presenze: tabella a sinistra, riepilogo sempre visibile a destra (avvisi, numeri, grafico) */
+.pres-layout { display: grid; grid-template-columns: minmax(0, 1fr) 330px; gap: 16px; align-items: start; }
+.pres-lato { position: sticky; top: 12px; max-height: calc(100vh - 24px); overflow: auto; display: flex; flex-direction: column; gap: 10px; }
+.pres-lato .pannello, .pres-lato .kpi-mini { margin: 0; }
+.pres-lato .kpi-mini { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 14px; }
+.pres-lato .graf-ore .gb-grafico { height: 120px; gap: 4px; }
+.pres-lato .graf-ore .gb-et { font-size: 10px; }
+.pres-lato .graf-ore .gb-v { font-size: 10px; }
+.pres-lato .graf-ore .gb-testa { display: block; }
+.pres-lato .gb-legenda { gap: 4px 10px; font-size: 11px; }
+.avvisi-p { padding: 10px 12px; }
+.avvisi-p h3 { font-size: 14px; margin: 0 0 6px; }
+.avv-riga { margin-bottom: 8px; font-size: 13px; }
+.avv-date { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 4px; }
+.avv-date .chip-g { cursor: pointer; font-size: 12px; padding: 2px 8px; border: 1px solid var(--linea); border-radius: 999px; background: #fff; }
+.avv-date .chip-g:hover { border-color: var(--rosso); color: var(--rosso); }
+.tabella.presenze select.ass-in { max-width: 150px; }
+@media (max-width: 1250px) {
+  .pres-layout { grid-template-columns: 1fr; }
+  .pres-lato { position: static; max-height: none; order: -1; display: grid; grid-template-columns: 1fr 1fr; }
+  .pres-lato .graf-ore { grid-column: 1 / -1; }
+}
+@media (max-width: 700px) { .pres-lato { grid-template-columns: 1fr; } }
+/* Dashboard: avvisi presenze e ore */
+.avvisi-d { margin-bottom: 14px; }
+.avvisi-d h3 { font-size: 14px; margin: 0 0 6px; }
+.avvisi-d .avv-persona { display: grid; grid-template-columns: 140px 1fr; gap: 8px; padding: 6px 0; border-top: 1px solid var(--linea); }
+.avvisi-d .avv-persona:first-of-type { border-top: 0; }
+.avv-riga .stato { white-space: normal; line-height: 1.35; display: inline-block; }
+.tabella.presenze select.ass-in { min-width: 110px; }

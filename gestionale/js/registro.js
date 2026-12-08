@@ -18,6 +18,9 @@ const chiusa = r => !!r.fatturataIl;
 let sQuante = 20;
 let tipoDopo = null; // dopo aver salvato una spesa si resta sulla scheda Spesa
 
+/** Apre il Registro ore su un giorno (es. da un avviso "ore non registrate"). */
+export function apriGiorno(d) { giorno = d; soloMie = true; location.hash = "#/registro"; }
+
 export async function vistaRegistro(el) {
   const admin = D.isAdmin(), u = D.utenteCorrente();
   const lun = lunedi(giorno), dom = aggiungiGiorni(lun, 6);

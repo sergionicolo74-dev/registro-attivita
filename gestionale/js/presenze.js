@@ -1,6 +1,8 @@
 // Modulo Presenze: registrazione della durata del lavoro (art. 46 LL, art. 73 OLL 1): entrata, uscita, pausa con inizio e fine.
 // Si registra solo il totale delle ore lavorate al giorno; per le assenze solo il tipo, mai il motivo.
 import * as D from "./data.js";
+import { avvisiDi, htmlAvvisi } from "./avvisi.js";
+import { apriGiorno } from "./registro.js";
 import { e, avviso, stato, campo, leggiForm, dataNonValida } from "./ui.js";
 import { fmtData, fmtDurata, fmtSaldo, oggiISO, aggiungiGiorni, dataISO, giornoSettimana, festiviTicino, minutiDovuti, minutiCredito,
   lavoraIl, giorniLavoroDi, fmtGiorniLavoro, dirittoVacanze, parseOre, riepilogoPresenze, TIPI_ASSENZA, GIORNI, MESI, parseOrario, fmtOrario, minutiDaOrari, pausaMinima, conVacanze, lunedi, senzaOre } from "./regole.js";
@@ -26,6 +28,9 @@ const giorni = (da, a) => { const l = []; for (let d = da; d <= a; d = aggiungiG
 const CAT_REG = [["mandato", "Nei mandati", "#3F78B5"], ["extra", "Extra e pratiche", "#2E9AA6"], ["non", "Non fatturabili", "#A39C8C"]];
 const catReg = r => r.fatturabile === false ? "non" : r.praticaId || r.extra || senzaOre(r.mandato) ? "extra" : "mandato";
 
+/** Apre le Presenze sulla settimana di un giorno (es. da un avviso "giorni senza presenza"). */
+export function apriSettimana(d, uid = null) { modo = "settimana"; lun = lunedi(d); panoramica = false; if (uid) chi = uid; location.hash = "#/presenze"; }
+
 export async function vistaPresenze(el) {
   const admin = D.isAdmin(), u = D.utenteCorrente();
   if (!chi || !admin) chi = u.uid;
@@ -50,6 +55,7 @@ export async function vistaPresenze(el) {
   ]);
   // Le vacanze approvate entrano da sole nei giorni senza registrazione
   const pres = conVacanze(Object.fromEntries(presAnno.map(p => [p.data, p])), vacanze, chi, profilo);
+  const avv = await avvisiDi(chi, profilo, { vacanze });
   const regGiorno = {};   // { data: { tot, mandato, extra, non } }
   regPer.filter(r => r.autoreUid === chi && r.tipo !== "nota").forEach(r => {
     const g = regGiorno[r.data] ||= { tot: 0, mandato: 0, extra: 0, non: 0 };
@@ -103,7 +109,7 @@ export async function vistaPresenze(el) {
   const dicitura = { settimana: "della settimana", mese: "del mese", anno: "dell'anno" }[modo];
   el.innerHTML = `
   <div class="testata">
-    <div><h1>Presenze</h1><div class="tenue">${e(nomeChi)} · ${e(titolo)}${arretrate.length && modo !== "anno" ? ` · <a href="#" class="chip-arr" id="vai-arr">⚠ ${arretrate.reduce((t, x) => t + x.n, 0)} giorni da compilare</a>` : ""}</div></div>
+    <div><h1>Presenze</h1><div class="tenue">${e(nomeChi)} · ${e(titolo)}${avv.mancanti.length || avv.buchi.length ? ` · <a href="#" class="chip-arr" id="vai-arr">⚠ ${[avv.mancanti.length && `${avv.mancanti.length} giorni da compilare`, avv.buchi.length && `${fmtDurata(avv.minBuchi)} non registrate`].filter(Boolean).join(" · ")}</a>` : ""}</div></div>
     <div class="barra">
       <div class="segmenti" role="radiogroup" aria-label="Vista">${[["settimana", "Settimana"], ["mese", "Mese"], ["anno", "Anno"]].map(([k, n]) => `<button type="button" role="radio" data-modo="${k}" aria-checked="${modo === k}">${n}</button>`).join("")}</div>
       <button class="btn" id="m-prec" aria-label="${nav[0]}">◀</button>
@@ -115,8 +121,11 @@ export async function vistaPresenze(el) {
       <button class="btn" id="esporta">Esporta anno (CSV)</button>
     </div>
   </div>
+  <div class="pres-layout"><div class="pres-main">
   ${modo === "anno" ? tabellaAnno(colonne, tot) : tabellaGiorni()}
   ${modo !== "anno" ? `<p class="tenue" style="margin-top:10px">Scrivi l'ora di entrata e di uscita (es. 8:00 e 17:30) e scegli la pausa: le ore lavorate si calcolano da sole. L'entrata si può segnare all'arrivo e l'uscita a fine giornata. Il pulsante "Standard" inserisce l'orario del profilo. Per le assenze indica solo il tipo: il motivo non si registra. Si salva da solo.</p>` : ""}
+  </div><aside class="pres-lato" aria-label="Riepilogo">
+  <section class="pannello avvisi-p"><h3>Da sistemare</h3>${htmlAvvisi(avv)}</section>
   <div class="kpi-mini">
     <div class="kpi-b fermo"><span class="tenue">Dovute ${dicitura}</span><strong>${fmtDurata(rTutto.dovute)}</strong>${rPer.dovute !== rTutto.dovute ? `<span class="tenue">${fmtDurata(rPer.dovute)} fino a ${e(fmtData(fineCalc))}</span>` : ""}</div>
     <div class="kpi-b fermo"><span class="tenue">Lavorate</span><strong>${fmtDurata(rPer.lavorate)}</strong>${rPer.credito ? `<span class="tenue">+ ${fmtDurata(rPer.credito)} assenze/vacanze</span>` : ""}</div>
@@ -125,9 +134,8 @@ export async function vistaPresenze(el) {
     <div class="kpi-b fermo"><span class="tenue">Vacanze ${anno}</span><strong>${String(rAnno.vacanze).replace(".5", "½")} ${rAnno.vacanze === 1 ? "giorno" : "giorni"}</strong>${profilo.giorniVacanza ? `<span class="tenue">su ${String(dirittoVacanze(profilo)).replace(".5", "½")}</span>` : ""}</div>
     <div class="kpi-b fermo"><span class="tenue">Giorni da compilare</span><strong>${rPer.daCompilare ? stato("urgente", String(rPer.daCompilare)) : stato("ok", "0")}</strong>${modo === "settimana" && arretrate.length ? `<span class="tenue">+ ${arretrate.reduce((s, x) => s + x.n, 0)} nelle settimane passate</span>` : ""}</div>
   </div>
-  ${arretrate.length && modo !== "anno" ? `<div class="pannello allerta compatto" id="arretrate" role="status">${stato("urgente", `⚠ ${arretrate.reduce((s, x) => s + x.n, 0)} giorni da compilare nelle settimane passate`)}
-    <div class="arretrate">${arretrate.slice(-8).reverse().map(x => `<button type="button" class="btn piccolo" data-sett="${x.l}">${e(nomeSett(x.l))} · ${x.n} ${x.n === 1 ? "giorno" : "giorni"}</button>`).join("")}${arretrate.length > 8 ? `<span class="tenue">e altre ${arretrate.length - 8} settimane</span>` : ""}</div></div>` : ""}
   ${graficoOre(colonne, tot, modo)}
+  </aside></div>
   ${admin ? formProfilo(profilo, nomeChi) : `<div class="pannello" style="margin-top:14px"><h3 style="font-size:14px;margin-bottom:8px">Orario e accordo</h3><div class="fatti">
       <div><span>Ore settimanali</span>${e(profilo.oreSettimanali || 42)} h</div><div><span>Grado</span>${e(profilo.percentuale ?? 100)}% · ${fmtGiorniLavoro(profilo)}</div>
       <div><span>Pausa abituale</span>${e(fmtOrario(pinStd))} · ${ore(pausaStd)}</div></div></div>`}`;
@@ -144,7 +152,13 @@ export async function vistaPresenze(el) {
   el.querySelector("#m-oggi")?.addEventListener("click", () => { lun = lunOggi; mese = oggi.slice(0, 7); ricarica(); });
   el.querySelectorAll("[data-sett]").forEach(b => b.addEventListener("click", ev => { ev.preventDefault(); modo = "settimana"; lun = b.dataset.sett; ricarica(); }));
   el.querySelectorAll("[data-mese]").forEach(b => b.addEventListener("click", ev => { ev.preventDefault(); modo = "mese"; mese = b.dataset.mese; ricarica(); }));
-  el.querySelector("#vai-arr")?.addEventListener("click", ev => { ev.preventDefault(); el.querySelector("#arretrate")?.scrollIntoView({ behavior: "smooth", block: "center" }); });
+  el.querySelector("#vai-arr")?.addEventListener("click", ev => { ev.preventDefault(); el.querySelector(".avvisi-p")?.scrollIntoView({ behavior: "smooth", block: "center" }); });
+  // avvisi: giorno senza presenza → la sua settimana qui; ore non registrate → il Registro ore di quel giorno
+  el.querySelectorAll(".avvisi-p [data-vai-giorno]").forEach(b => b.addEventListener("click", () => {
+    const d = b.dataset.vaiGiorno;
+    if (chi === u.uid && avv.buchi.some(x => x.data === d) && !avv.mancanti.includes(d)) { apriGiorno(d); return; }
+    modo = "settimana"; lun = lunedi(d); ricarica();
+  }));
   el.querySelector("#chi-p")?.addEventListener("change", ev => { chi = ev.target.value; ricarica(); });
   el.querySelector("#panoramica")?.addEventListener("click", () => { panoramica = true; ricarica(); });
   el.querySelector("#esporta").addEventListener("click", () => esportaAnno(nomeChi, profilo, pres, +anno, dal));

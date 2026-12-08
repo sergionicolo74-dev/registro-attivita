@@ -5,6 +5,7 @@ import { vistaClienti, vistaScheda } from "./clienti.js";
 import { vistaImporta } from "./importa.js";
 import { vistaPartenza } from "./partenza.js";
 import { vistaFatturazione } from "./fatturazione.js";
+import { controllaAttenzione, numeroAttenzione } from "./attenzione.js";
 import { vistaRegistro } from "./registro.js";
 import { vistaMandati } from "./mandati.js";
 import { vistaCompiti } from "./compiti.js";
@@ -59,6 +60,8 @@ async function avvio() {
     catch { document.getElementById("login-errore").textContent = "Invio non riuscito."; }
   });
   document.getElementById("esci").addEventListener("click", () => D.logout());
+  document.getElementById("nav").addEventListener("click", ev => { if (ev.target.closest("#campanella")) controllaAttenzione(true); });
+  document.addEventListener("attenzione-aggiornata", () => disegnaMenu(location.hash.replace(/^#\/?/, "").split("/")[0] || "dashboard"));
   window.addEventListener("hashchange", instrada);
 }
 
@@ -74,11 +77,12 @@ function mostra(u) {
     return;
   }
   instrada();
+  setTimeout(() => controllaAttenzione(), 600); // riepilogo "Attenzione" all'accesso
 }
 
 function disegnaMenu(attivo) {
-  const admin = D.isAdmin();
-  document.getElementById("nav").innerHTML = MODULI.filter(m => (!m.admin || admin) && (!m.fatt || D.puoFatturare())).map(m =>
+  const admin = D.isAdmin(), n = numeroAttenzione();
+  document.getElementById("nav").innerHTML = `<button type="button" class="campanella${n ? " accesa" : ""}" id="campanella" title="Riepilogo: termini scaduti e in scadenza">🔔 Attenzione${n ? ` <span>${n}</span>` : ""}</button>` + MODULI.filter(m => (!m.admin || admin) && (!m.fatt || D.puoFatturare())).map(m =>
     `<a href="#/${m.id}" class="${m.id === attivo ? "attivo" : ""}"${m.id === attivo ? ' aria-current="page"' : ""}>${e(m.nome)}${m.pronto ? "" : '<span class="presto">in arrivo</span>'}</a>`).join("");
 }
 

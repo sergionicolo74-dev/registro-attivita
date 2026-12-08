@@ -649,3 +649,22 @@ strong.neg, .kpi-b strong.neg { color: var(--rosso); }
 .gb-sal { font-size: 11px; font-weight: 600; min-height: 15px; text-align: center; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .pres-lato .gb-sal { font-size: 10px; }
 .gb-legenda b { font-weight: 700; }
+/* Riepilogo "Attenzione" all'accesso */
+.attenzione-velo { position: fixed; inset: 0; background: rgba(20, 20, 18, .35); z-index: 60; display: grid; place-items: center; padding: 16px; }
+.attenzione { background: #fff; border-radius: 12px; width: min(560px, 100%); max-height: calc(100vh - 32px); overflow: auto; padding: 20px 22px; box-shadow: 0 12px 40px rgba(0,0,0,.2); }
+.attenzione h2 { font-size: 19px; margin: 0; }
+.att-gruppo { margin: 12px 0; }
+.att-gruppo h3 { font-size: 13px; text-transform: uppercase; letter-spacing: .03em; margin: 0 0 6px; color: var(--tenue); display: flex; gap: 6px; align-items: center; }
+.att-gruppo h3 span { font-size: 12px; padding: 0 7px; border-radius: 999px; background: var(--grigio-tinta); color: var(--inchiostro); }
+.att-gruppo.liv0 h3 { color: var(--rosso); } .att-gruppo.liv0 h3 span { background: var(--rosso-tinta); color: var(--rosso); }
+.att-gruppo.liv1 h3 { color: #9A5B00; } .att-gruppo.liv1 h3 span { background: #FFF1DA; color: #9A5B00; }
+.att-gruppo ul { list-style: none; margin: 0; padding: 0; }
+.att-gruppo li { padding: 7px 10px; border-left: 3px solid var(--linea); margin-bottom: 5px; background: #FAF9F6; border-radius: 0 6px 6px 0; }
+.att-gruppo.liv0 li { border-left-color: var(--rosso); } .att-gruppo.liv1 li { border-left-color: #E0A23B; }
+.att-gruppo li a { font-weight: 600; color: var(--inchiostro); text-decoration: none; } .att-gruppo li a:hover { text-decoration: underline; }
+.att-gruppo li .tenue { font-size: 12px; margin-top: 2px; }
+.att-studio li { font-size: 13px; }
+.att-info { font-size: 13px; color: var(--tenue); border-top: 1px solid var(--linea); padding-top: 10px; }
+.campanella { display: flex; align-items: center; gap: 6px; width: 100%; text-align: left; padding: 7px 8px; margin-bottom: 6px; border: 1px solid var(--linea); border-radius: 6px; background: #fff; font: inherit; font-size: 14px; cursor: pointer; }
+.campanella span { margin-left: auto; background: var(--rosso); color: #fff; border-radius: 999px; padding: 0 7px; font-size: 12px; font-weight: 700; }
+.campanella.accesa { border-color: var(--rosso); color: var(--rosso); }

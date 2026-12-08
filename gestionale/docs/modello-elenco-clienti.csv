@@ -1,4 +1,5 @@
-Codice;Ragione sociale;IDI
-C001;Esempio Servizi SA;CHE-123.456.789
-C002;Esempio Consulenze Sagl;CHE-987.654.321
-C138;Rossi Mario;
+codice;nome;varianti;npa
+C001;Esempio Uno SA;Esempio 1 SA|Esempio Uno AG;6900
+C002;Rossi Costruzioni SA;Rossi Costruzioni Sagl;6900
+C003;Bianchi Immobiliare Sagl;;6500
+C004;Fittizia Holding AG;Fittizia Holding SA|Fittizia Holding Ltd;

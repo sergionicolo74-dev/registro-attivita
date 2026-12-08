@@ -64,17 +64,22 @@ Regole fisse: dati KYC e fiduciante solo amministratori; numero dei documenti d'
 
 ## 6. Scambio dati con altri programmi
 
-**Elenco clienti (per cartelle e anagrafiche contabili):** Clienti → "⬇ Excel" o "⬇ CSV". Contiene i clienti attivi e sospesi (società e persone fisiche), senza cessati né S000. Formato:
+**Elenco clienti (per cartelle e anagrafiche contabili):** Clienti → "⬇ Excel" o "⬇ CSV". Contiene i clienti attivi e sospesi (società e persone fisiche), senza cessati né S000.
+
+Excel (`Clienti_gg.mm.aaaa.xlsx`): colonne Codice, Ragione sociale, IDI.
+
+CSV (`clienti.csv`, per il programma che crea le cartelle; va sul server accanto al .env): separatore punto e virgola, UTF-8 senza BOM, una riga di intestazione:
 
 | Colonna | Contenuto | Esempio |
 | --- | --- | --- |
-| Codice | codice cliente | C005 |
-| Ragione sociale | nome della società o cognome e nome | Base Camp Europe Sagl |
-| IDI | numero IDI (vuoto per le persone fisiche) | CHE-123.456.789 |
+| codice | codice cliente | C001 |
+| nome | ragione sociale, o cognome e nome | Esempio Uno SA |
+| varianti | altri nomi con cui il cliente compare (nomi precedenti, varianti), separati da \| ; vuoto se nessuno | Esempio 1 SA\|Esempio Uno AG |
+| npa | NPA della sede o del domicilio; vuoto se manca | 6900 |
 
-CSV: separatore punto e virgola, codifica UTF-8. Nome file: `Clienti_gg.mm.aaaa.xlsx` / `.csv`. Il file modello è "Modello elenco clienti (CSV)" in questo progetto.
+Le varianti vengono dai nomi precedenti salvati nella scheda (importazione o cambio di ragione sociale). Il file modello è "Modello elenco clienti (CSV)" in questo progetto.
 
-**Altri export:** Report → "Onorari mandati (Excel)"; Presenze → "Esporta anno (CSV)"; Fatturazione → "Vedi la fattura" (bozza e distinta, stampabile in PDF con Ctrl+P).
+**Altri export:** Report → "Onorari mandati (Excel)"; Presenze → "Esporta anno (CSV)"; Fatturazione → "Vedi la fattura" e "Rapporto delle prestazioni" (stampabili in PDF con Ctrl+P).
 
 **Importazione anagrafica:** Importa dati → file Excel con le colonne dell'anagrafica; l'importazione abbina per codice e nome (anche "Nome precedente") e non crea doppioni.
 
